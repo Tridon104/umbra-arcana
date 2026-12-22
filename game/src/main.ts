@@ -3,17 +3,16 @@ import '@fontsource/londrina-solid/400.css';
 import '@fontsource/londrina-solid/900.css';
 import './style.css';
 import './arena.css';
+import { mountPacks } from './packs.ts';
 import { applyVolumes, setGloom, sound, wake } from './audio.ts';
 import { foeOf, type FoeId } from './foes.ts';
 import { CHAPTERS } from './story.ts';
 import { Match, type DuelResult } from './duel.ts';
 import * as screens from './screens.ts';
-import { MISSIONS, bumpMission, claimMission, deckError, finishPack, grantDuel, markMission, openPack, setMissionProgress, tonightOmen, unlockNext } from './progress.ts';
+import { MISSIONS, bumpMission, claimMission, deckError, grantDuel, markMission, setMissionProgress, tonightOmen, unlockNext } from './progress.ts';
 import { CARD_IDS, CARDS } from './rules/cards.ts';
 import { save, settings } from './settings.ts';
 import { RULES } from './rules/config.ts';
-import { createMatch } from './rules/engine.ts';
-import { decksFor } from './rules/rivals.ts';
 import { STARTER, type CardId, type Rarity } from './rules/cards.ts';
 import { element, loadImage, stripHTML } from './ui.ts';
 
@@ -27,8 +26,6 @@ let closeOverlay: ((action?: string) => void) | null = null;
 let deckFilter: 'all' | Rarity = 'all';
 let deckQuery = '';
 let deckDraft: CardId[] = [];
-let packCracks = 0;
-let packFlipped: boolean[] = [];
 let girlTaps = 0;
 let shopKnocks = 0;
 
@@ -102,9 +99,11 @@ async function story(chapter: number) {
 function overlay(html: string) {
   return new Promise<string>(done => {
     const el = element(html);
+    const under = stage.querySelector<HTMLElement>('.screen')!;
+    under.inert = true;
     stage.append(el);
-    el.querySelector<HTMLElement>('.sign')?.focus({ preventScroll: true });
-    closeOverlay = (action = 'close') => { closeOverlay = null; el.remove(); done(action); };
+    el.querySelector<HTMLElement>('.sign, [data-do=close], .duel-outcome .brass-button')?.focus({ preventScroll: true });
+    closeOverlay = (action = 'close') => { closeOverlay = null; under.inert = false; el.remove(); done(action); };
   });
 }
 
@@ -151,14 +150,7 @@ async function sit(foeId: FoeId, quick: boolean) {
   await Promise.race([Promise.all([loadImage('arena'), loadImage(`${foe.id}-idle`)]), pause(350)]);
   if (visit !== v) return null;
   const screen = show('match');
-  let seed = (Date.now() % 100000) + settings.played * 17;
-  if (!settings.knowsRules) {
-    const decks = decksFor(foeId, settings.deck);
-    for (let i = 0; i < 250; i++) {
-      const sample = createMatch(seed + i, decks);
-      if (sample.anomaly === "spotlight" && sample.hands[0].some(c => c.id === "bogeye" || c.id === "diver")) { seed += i; break; }
-    }
-  }
+  const seed = (Date.now() % 100000) + settings.played * 17;
   save({ lastSeed: seed });
   const current = match = new Match(screen, foe, seed);
   const result = await current.run();
@@ -263,39 +255,39 @@ const ACTIONS: Record<string, () => void> = {
   'quick-rematch': () => closeOverlay?.('quick-rematch'),
   'continue-night': () => closeOverlay?.('continue-night'),
   book: () => show('book', screens.book()),
-  packs: () => {
-    if (settings.pendingPack && !packFlipped.length) {
-      packCracks = 3;
-      packFlipped = settings.pendingPack.map(() => false);
-    }
-    show('packs', screens.packs({ cracks: packCracks, flipped: packFlipped }));
-  },
+  packs: () => mountPacks(show('packs')),
   shop: () => show('shop', screens.shop()),
   deck: () => { deckDraft = settings.deck.slice(); refreshDeck(); },
   settings: () => show('settings', screens.options()),
   menu: () => { closeOverlay?.('menu'); menu(); },
   rules: () => void overlay(screens.rules('Got it')),
+  practice: () => { closeOverlay?.(); match?.beginLesson(); },
   leave: () => void overlay(screens.leaving()),
   close: () => closeOverlay?.(),
   fullscreen: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => sound('closed')),
   'save-deck': () => { if (!deckError(deckDraft)) { save({ deck: deckDraft.slice() }); menu(); } },
-  'open-pack': () => {
-    const cards = openPack(Date.now() % 100000);
-    if (!cards) { sound('closed'); return; }
-    packCracks = 0;
-    packFlipped = cards.map(() => false);
-    show('packs', screens.packs({ cracks: packCracks, flipped: packFlipped }));
-  },
-  'crack-seal': () => {
-    packCracks = Math.min(3, packCracks + 1);
-    sound(packCracks === 3 ? 'caught' : 'place');
-    show('packs', screens.packs({ cracks: packCracks, flipped: packFlipped }));
-  },
-  'finish-pack': () => { if (!settings.pendingPack?.every((_, i) => packFlipped[i])) return; finishPack(); packCracks = 0; packFlipped = []; show('packs', screens.packs()); },
 };
 
 stage.addEventListener('click', e => {
   const hit = e.target as HTMLElement;
+  const fan = hit.closest<HTMLElement>('[data-trick]');
+  if (fan) {
+    sound('spell');
+    if (fan.closest('.reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (let i = 0; i < 16; i++) {
+      const spark = document.createElement('i');
+      const angle = (i / 16) * Math.PI * 2;
+      const x = Math.cos(angle) * (170 + Math.random() * 145);
+      const y = Math.sin(angle) * (120 + Math.random() * 128);
+      fan.append(spark);
+      spark.animate([
+        { transform: 'scale(0)', opacity: 0 },
+        { opacity: 1, offset: .24 },
+        { transform: `translate(${x}px,${y}px) rotate(140deg) scale(1.35)`, opacity: 0 },
+      ], { duration: 720 + i * 18, easing: 'ease-out' }).finished.then(() => spark.remove());
+    }
+    return;
+  }
   if (!hit.closest('.menu .painted-sign') && hit.closest('.menu') && !hit.closest('[data-do]')) {
     const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale;
     if (x > 1130 && x < 1330 && y > 60 && y < 300) { hatTaps++; if (hatTaps === 5) found('watching', 'The flame on his hat is not a candle. Do not tell him.'); }
@@ -322,15 +314,6 @@ stage.addEventListener('click', e => {
     const at = deckDraft.lastIndexOf(id);
     if (at >= 0) deckDraft.splice(at, 1);
     refreshDeck();
-    return;
-  }
-  const flip = hit.closest<HTMLElement>('[data-flip]');
-  if (flip?.dataset.flip) {
-    const i = Number(flip.dataset.flip);
-    if (!settings.pendingPack || i < 0 || i >= settings.pendingPack.length || packFlipped[i]) return;
-    packFlipped[i] = true;
-    sound('draw');
-    show('packs', screens.packs({ cracks: packCracks, flipped: packFlipped }));
     return;
   }
   if (hit.closest('[data-shop-knock]')) {

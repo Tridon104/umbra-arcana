@@ -147,6 +147,17 @@ function roll(rand: () => number, odds: Record<Rarity, number>): Rarity | null {
   return last;
 }
 
+/** A rehearsal samples the entire catalogue, even on a completed save.
+ * No access to the collection, the wallet or a pending earned pack. */
+export function testPack(seed: number): CardId[] {
+  const rand = rngFrom(seed);
+  return Array.from({ length: RULES.packSize }, (_, index) => {
+    const rarity = roll(rand, index ? ODDS.open : { common: 0, ...ODDS.guaranteed });
+    const cards = CARD_IDS.filter(id => CARDS[id].rarity === rarity);
+    return cards[Math.floor(rand() * cards.length)];
+  });
+}
+
 export function openPack(seed: number) {
   // A refresh or a second click cannot buy another pack until the reveal is complete.
   if (settings.pendingPack) return settings.pendingPack;

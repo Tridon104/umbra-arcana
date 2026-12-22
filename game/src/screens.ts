@@ -2,7 +2,7 @@ import { ANOMALIES } from './rules/anomalies.ts';
 import { CARD_IDS, CARDS, type CardId, type Rarity } from './rules/cards.ts';
 import { RULES } from './rules/config.ts';
 import { FOES, type Foe } from './foes.ts';
-import { MISSIONS, deckError, owned, ownedKinds, packOdds, tonightOmen } from './progress.ts';
+import { MISSIONS, deckError, owned, tonightOmen } from './progress.ts';
 import { CHAPTERS } from './story.ts';
 import { settings } from './settings.ts';
 import { S } from './strings.ts';
@@ -22,6 +22,14 @@ const back = (title: string, size = 84) => `<button class="title" data-do="menu"
 export const menu = () => `
   <img class="fill" src="art/menu-clean.webp" alt="Umbra Arcana. Mister Smoke holds out a hand of cards on the observatory roof.">
   <div class="menu-glow" aria-hidden="true"></div>
+  <div class="night-fx" aria-hidden="true">
+    <i class="falling-star"></i><i class="falling-star second"></i>
+    <i class="glint"></i><i class="glint"></i><i class="glint"></i>
+    <img class="hat-fire" src="art/hat-flame.webp" alt="">
+    <i class="eye-light"></i><i class="eye-light small"></i>
+    <i class="fan-shine"></i>
+  </div>
+  <button class="fan-trick" aria-label="Make the cards sparkle" data-trick></button>
   <div class="menu-motes" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${480 + (i * 193) % 1370}px;--y:${110 + (i * 127) % 810}px;--delay:${-i * .71}s;--duration:${6 + i % 5}s"></i>`).join('')}</div>
   ${SIGNS.map(([action, name, left, top, w, h]) => `<button class="painted-sign" data-do="${action}" aria-label="${name}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px"><img class="hole" src="art/hole-${action}.webp" alt=""><img class="face" src="art/sign-${action}.webp" alt=""></button>`).join('')}
   ${sign('Notebook', 'teal', 'book', 'left:1560px;top:930px;width:260px;height:90px', 46, 1)}
@@ -34,31 +42,27 @@ export const waiting = (name = 'Mister Smoke') => `
   ${sign('Cancel', 'grey', 'menu', 'left:120px;top:926px;width:250px;height:90px', 50, -1.5)}`;
 
 export const rules = (button: string) => `
-  <div class="over-all rules" role="dialog" aria-label="How to play">
-    <h1>First to ${RULES.starsToWin} stars</h1>
-    <p class="rules-lead">No health and no attack. Each round an anomaly scores both rows. The higher score takes the star. A tie, or both scores at zero, gives nothing.</p>
-    <div class="rules-cols">
-      <section>
-        <h2>A round</h2>
-        <ol>
-          <li>An anomaly is shown. It does not change after you choose.</li>
-          <li>In secret, pick a card and a free column on your row, or pass. If your row is full, you may replace one of your creatures.</li>
-          <li>Choose Left, Stay, or Right for the candle. Your rival chooses at the same time and does not see your card.</li>
-          <li>Both candle moves happen together. The candle stays on columns 2, 3, or 4. Opposite moves cancel.</li>
-          <li>Cards are placed. Light or Shadow is set by the candle after that move, and it stays even if the light changes later.</li>
-          <li>Effects resolve in the initiative shown before the choice. Then the anomaly scores the final table.</li>
-        </ol>
-      </section>
-      <section>
-        <h2>Light and shadow</h2>
-        <p>The candle lights its column and the two beside it. A card played in the light uses Light. In shadow it uses Shadow. Creatures already on the table count for the anomaly. They do not attack, and they do not use their effect again.</p>
-        <h2>Wax</h2>
-        <p>The candle starts with ${RULES.waxStart} notches. Each round burns 1. Each side that moves the candle burns 1 more, even if the moves cancel. There is no timer. If the wax runs out, more stars wins. If the stars are tied, last light gives the candle ${RULES.lastLightWax} more notches. A second tie is a draw.</p>
-        <h2>Anomalies</h2>
-        <ul>${ANOMALIES.map(a => `<li><b>${a.name}.</b> ${a.rule}</li>`).join('')}</ul>
-      </section>
-    </div>
-    ${sign(button, 'orange', 'close', 'left:790px;top:962px;width:340px;height:92px', 54, -1)}
+  <div class="over-all field-guide" role="dialog" aria-modal="true" aria-label="How to play">
+    <article>
+      <h1>The candle duel</h1>
+      <p>First to <b>${RULES.starsToWin} stars</b> wins. Beat the rival’s score to earn a star.</p>
+      <h2>1. Choose a card</h2>
+      <p>Play on your bottom row or pass. Creatures stay until replaced. Actions vanish after use.</p>
+      <h2>2. Plan both sides</h2>
+      <p>The candle lights three columns. Pick targets for both effects if asked. After the move, one side triggers, once.</p>
+      <h2>3. Move or stay</h2>
+      <p>Both moves add up, between columns 2 and 4. Opposites cancel. Gold stars preview points before rival cards and effects.</p>
+      <h2>4. Reveal</h2>
+      <p>Effects resolve in the order shown. Seals block placement, guards stop a push and locks prevent moves. Then score.</p>
+      <h2>When the wax runs out</h2>
+      <p>Each round and each move burn one wax. Most stars wins at zero. A tie grants ${RULES.lastLightWax} wax once. Then a draw.</p>
+    </article>
+    <article>
+      <h1>Round goals</h1>
+      ${ANOMALIES.map(a => `<p class="goal-entry"><b>${a.name}</b> ${a.rule}</p>`).join('')}
+    </article>
+    <nav><button class="brass-button" data-do="practice">Practice hand</button>
+    <button class="brass-button" data-do="close">${button}</button></nav>
   </div>`;
 
 export const leaving = () => `
@@ -136,15 +140,18 @@ export const nightMap = (nightDuels: number, line: string) => {
 };
 
 export const duelResult = (foe: Foe, result: DuelResult, dust: number, quick: boolean, missions: string[]) => `
-  <div class="over-all result" role="dialog">
-    <h1>${result.outcome === 'win' ? S.win : result.outcome === 'loss' ? S.loss : S.draw}</h1>
-    <div class="result-stars"><span>You ${Array.from({ length: RULES.starsToWin }, (_, i) => `<i class="star${i < result.stars[0] ? ' on' : ''}"></i>`).join('')}</span><span>${foe.name} ${Array.from({ length: RULES.starsToWin }, (_, i) => `<i class="star${i < result.stars[1] ? ' on' : ''}"></i>`).join('')}</span></div>
-    <p>${result.rounds} rounds · Seed ${result.seed}</p>
-    <p>${dust} Star Dust from this duel. Already saved.</p>
-    <p>${foe.name}: ${result.outcome === 'win' ? 'He will mention this later.' : 'The table is still warm.'}</p>
-    ${missions.length ? `<div class="result-missions"><b>Notebook updated</b><span>${missions.slice(0, 3).join(' · ') + (missions.length > 3 ? ' · +' + (missions.length - 3) + ' more' : '')}</span></div>` : ''}
-    ${quick ? sign(S.rematch, 'orange', 'quick-rematch', 'position:relative;width:340px;height:100px', 54, -1) : sign('Next table', 'orange', 'continue-night', 'position:relative;width:340px;height:100px', 50, -1)}
-    ${sign(S.menu, 'grey', 'menu', 'position:relative;width:340px;height:84px', 42, 0.4)}
+  <div class="over-all result duel-outcome ${result.outcome}" role="dialog" aria-modal="true" aria-label="Duel result">
+    <article>
+      <h1>${result.outcome === 'win' ? S.win : result.outcome === 'loss' ? S.loss : S.draw}</h1>
+      <div class="result-stars">${['You', foe.name].map((name, side) =>
+        `<span>${name} <em aria-label="${result.stars[side]} stars">${Array.from({ length: RULES.starsToWin }, (_, i) =>
+          `<i class="star${i < result.stars[side] ? ' on' : ''}"></i>`).join('')}</em></span>`).join('')}</div>
+      <p class="payout">+${dust} Star Dust${settings.played === 1 ? ' · 1 free pack' : ''}</p>
+      ${missions.length ? `<p class="discoveries"><b>Notebook updated</b>${missions.slice(0, 3).join(' · ') + (missions.length > 3 ? ' · +' + (missions.length - 3) + ' more' : '')}</p>` : ''}
+      <p>${result.rounds} rounds · Seed ${result.seed}</p>
+      <button class="brass-button" data-do="${quick ? 'quick-rematch' : 'continue-night'}">${quick ? S.rematch : 'Next table'}</button>
+      <button class="to-menu" data-do="menu">${S.menu}</button>
+    </article>
   </div>`;
 
 export const nightOver = (stars: number) => `
@@ -188,39 +195,6 @@ export const book = () => `
   }).join('')}</div>
   <div class="abs chapters">${CHAPTERS.map((c, i) => `<button class="chapter${i <= settings.read ? '' : ' locked'}" data-do="chapter" data-chapter="${i}" ${i <= settings.read ? '' : 'disabled'}><b>${i + 1}</b><span>${i <= settings.read ? c.title : 'Not yet'}</span></button>`).join('')}</div>`;
 
-export const packs = (opts: { cracks?: number; flipped?: boolean[] } = {}) => {
-  const odds = packOdds();
-  const pending = settings.pendingPack;
-  const cracks = opts.cracks ?? 0;
-  const flipped = opts.flipped ?? [];
-  const canOpen = odds.remaining > 0 && (settings.freePacks > 0 || settings.dust >= RULES.packCost);
-  const allFlipped = !!pending && pending.every((_, i) => flipped[i]);
-  return `
-    <div class="fill pack-night"></div>
-    <div class="abs" style="left:80px;top:50px">${back('Packs')}</div>
-    <p class="abs dust-chip">${settings.dust} Star Dust · ${settings.packsOpened} opened</p>
-    <div class="pack-stage">
-      ${pending ? `
-        <h1>${allFlipped ? 'Your discoveries' : 'Break the seal'}</h1>
-        <p>${allFlipped ? 'Saved to your collection.' : cracks < 3 ? 'Click the wax seal three times. Then turn each card.' : 'Turn each card in any order.'}</p>
-        ${cracks < 3 ? `<button class="wax-seal${cracks ? ' cracked' : ''}" data-do="crack-seal" aria-label="Break the wax seal"><b>${3 - cracks}</b><span>Break the wax</span></button>` : `
-          <div class="pack-cards">${pending.map((id, i) => flipped[i]
-            ? `<div class="pack-flip on rarity-${CARDS[id].rarity}">${faceCardHTML(id, 210)}<em>${CARDS[id].rarity}</em><b class="pull-tag">${pullLabel(id, i, pending)}</b></div>`
-            : `<button class="pack-flip" data-flip="${i}" aria-label="Reveal card ${i + 1}">${'<div class="card back" style="--w:210px"><div class="art"><span>Turn</span></div></div>'}</button>`).join('')}</div>
-          ${allFlipped && settings.pendingPackDust ? `<p>+ ${settings.pendingPackDust} Star Dust for unavailable copies.</p>` : ''}
-          ${allFlipped ? sign('Put them away', 'orange', 'finish-pack', 'position:relative;width:340px;height:90px;margin-top:24px', 42, -0.5) : '<p class="note">Click a face-down card.</p>'}`}
-      ` : `
-        <div class="sealed-pack" aria-hidden="true"><span class="pack-mark">✦</span><i>✦</i><b>Umbra<br>Arcana</b><span>Three cards</span></div>
-        <h1>A pack</h1>
-        <p>${ownedKinds()} / ${CARD_IDS.length} discoveries · ${settings.freePacks} free packs</p>
-        <p>${odds.remaining === 0 ? 'Collection complete. Your Star Dust and earned packs stay yours.' : odds.rareAvailable ? 'First slot is Unusual or Arcane while available.' : 'All Unusual and Arcane copies are owned. Only Common copies remain.'}</p>
-        <p class="odds">Next open slot: Common ${Math.round(odds.open.common * 100)}%, Unusual ${Math.round(odds.open.unusual * 100)}%, Arcane ${Math.round(odds.open.arcane * 100)}%. First slot: Common ${Math.round(odds.guaranteed.common * 100)}%, Unusual ${Math.round(odds.guaranteed.unusual * 100)}%, Arcane ${Math.round(odds.guaranteed.arcane * 100)}%. Odds adapt after each pull; unavailable slots return ${RULES.duplicateDust} dust.</p>
-        ${canOpen ? sign(settings.freePacks ? 'Open free pack' : `Open · ${RULES.packCost} dust`, 'orange', 'open-pack', 'position:relative;width:380px;height:86px;margin-top:20px', 40, -0.6) : '<p class="note">' + (odds.remaining ? 'Earn Star Dust by playing duels.' : 'No further packs to open.') + '</p>'}
-
-      `}
-    </div>`;
-};
-
 export const shop = () => `
   <div class="fill flat"></div>
   <div class="abs" style="left:80px;top:50px">${back('Shop')}</div>
@@ -229,12 +203,6 @@ export const shop = () => `
     <p>${S.shopSoon}</p>
     <button class="shop-counter" data-shop-knock aria-label="Knock on the counter">The counter is closed. The wood is warm.</button>
   </div>`;
-
-function pullLabel(id: CardId, index: number, pending: CardId[]) {
-  const earlier = pending.slice(0, index + 1).filter(card => card === id).length;
-  const before = owned(id) - pending.filter(card => card === id).length;
-  return before + earlier === 1 ? 'New' : 'Copy';
-}
 
 export const quickPick = () => `
   <div class="fill flat"></div>

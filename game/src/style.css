@@ -395,7 +395,6 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 34px; background: var
 .pack-copy { left: 180px; top: 180px; width: 1400px; }
 .pack-copy h1 { font-size: 90px; }
 .pack-copy p { font-size: 34px; margin-top: 12px; max-width: 980px; }
-.pack-cards { display: flex; gap: 24px; margin-top: 28px; }
 .mission-list { position: absolute; left: 560px; top: 180px; width: 620px; display: grid; gap: 12px; }
 .mission-list article { background: #241a45; border: 4px solid var(--ink); padding: 12px 16px; }
 .mission-list h2 { font-size: 32px; }
@@ -457,24 +456,6 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 34px; background: var
 .card.unit.in-shadow { filter: url(#rough-fine) brightness(.82); }
 .drawn, .drawn-dot svg { width: 100%; height: 100%; display: block; }
 .row .strip .drawn-dot { display: block; width: 100%; height: 62px; overflow: hidden; }
-.pack-night { background: radial-gradient(circle at 50% 40%, #2a2150, #120c24 70%); }
-.pack-stage { position: absolute; left: 180px; top: 150px; width: 1560px; text-align: center; display: flex; flex-direction: column; align-items: center; }
-.pack-stage h1 { font-size: 84px; }
-.pack-stage p { font-size: 32px; margin-top: 10px; }
-.pack-stage .odds { color: var(--dim); font-size: 26px; max-width: 1100px; margin: 12px auto 0; }
-.sealed-pack { width: 280px; height: 380px; margin: 0 auto 18px; background: #4a2d78; border: 6px solid var(--ink); border-radius: 18px; display: grid; place-content: center; gap: 8px; box-shadow: 0 16px 0 #17102b; }
-.sealed-pack i { width: 84px; height: 84px; margin: 0 auto; border-radius: 50%; background: #bb3230; border: 5px solid var(--ink); }
-.sealed-pack b { font-size: 48px; }
-.wax-seal { width: 220px; height: 220px; margin: 28px auto; border-radius: 50%; background: #bb3230; color: var(--cream); border: 8px solid var(--ink); display: grid; place-content: center; }
-.wax-seal b { font-size: 72px; }
-.wax-seal.cracked { transform: rotate(-8deg) scale(1.04); background: #8c2624; }
-.pack-flip { transition: transform .16s; }
-.pack-flip.on { animation: flip-in .28s ease-out; }
-.pack-flip em { display: block; margin-top: 8px; font-style: normal; color: var(--yellow); text-transform: uppercase; }
-.pack-flip .pull-tag { display: block; margin-top: 4px; color: var(--cream); font-size: 28px; }
-.pack-stage .sign { position: relative; }
-.pack-cards { justify-content: center; }
-@keyframes flip-in { from { transform: rotateY(80deg); } }
 .mission-list { top: 168px; height: 860px; overflow: auto; padding-right: 8px; }
 .omen { margin-top: 8px; font-size: 28px; color: var(--yellow); }
 .shop-counter { display: block; margin-top: 36px; font-size: 32px; color: var(--dim); border-bottom: 4px solid transparent; }
@@ -508,14 +489,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 34px; background: var
 .result-missions b { color: var(--yellow); display: block; font-size: 30px; }
 .result-missions span { font-size: 28px; color: var(--cream); }
 .mission-list progress { display: block; width: 100%; height: 12px; accent-color: var(--teal); margin: 8px 0; }
-.pack-stage { top: 125px; }
-.sealed-pack { height: 280px; width: 220px; }
-.pack-stage h1 { font-size: 72px; }
-.pack-stage p { font-size: 28px; }
-.pack-stage .odds { font-size: 23px; }
-.pack-flip.rarity-arcane .card { box-shadow: 0 0 24px #caa8ef; }
-.pack-flip.rarity-unusual .card { box-shadow: 0 0 18px #65cbbc; }
-@media (prefers-reduced-motion: reduce) { .pack-flip.on, .screen { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
 .match .hud { max-height: 494px; overflow: auto; }
 .match .anomaly-name { font-size: 42px; }
 .match .inspect { top: 535px; max-height: 290px; }
@@ -535,18 +509,6 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 34px; background: var
 .match .coach-bar .says-line { font-size: 16px; }
 .rules-cols > section { max-height: 745px; overflow: auto; padding-right: 12px; }
 /* The pack ceremony uses the existing observatory artwork and honest rarity cues. */
-.pack-night { background: radial-gradient(ellipse at 50% 30%, rgb(75 55 126 / .32), rgb(12 7 28 / .94) 76%), linear-gradient(rgb(20 12 39 / .72), rgb(20 12 39 / .85)), url('/art/table.webp') center / cover; }
-.sealed-pack { position: relative; border: 5px solid #211331; background: linear-gradient(145deg, #674783, #3c265d 48%, #25153b); border-radius: 12px; box-shadow: inset 0 0 0 3px #ab8154, inset 0 0 0 9px #3a284d, 0 13px 0 #17102b, 0 0 64px rgb(157 107 209 / .24); gap: 5px; }
-.sealed-pack .pack-mark { position: absolute; top: 16px; left: 18px; right: 18px; color: #b59c71; font-size: 24px; }
-.sealed-pack i { width: 65px; height: 65px; display: grid; place-items: center; margin: 20px auto 5px; font-size: 34px; font-style: normal; color: #f0c58d; background: radial-gradient(circle at 35% 30%, #b54935, #7d2426); border: 3px solid #542126; box-shadow: inset 0 0 0 4px #a4483a, 0 4px 0 #311629; }
-.sealed-pack b { color: #f1dab0; font-size: 43px; line-height: .9; text-transform: uppercase; }
-.sealed-pack > span:last-child { color: #c8b9cf; font-size: 20px; }
-.pack-flip .card { border-radius: 12px; }
-.pack-flip:not(.on):hover .card { outline: 3px solid #bba06c; }
-.pack-flip.rarity-arcane em { color: #dfb5ff; }
-.pack-flip.rarity-unusual em { color: #9de4d8; }
-.pack-flip.rarity-common em { color: #e1d5bc; }
-.pack-flip .pull-tag { font-size: 24px; }
 .wax-seal { background: radial-gradient(circle at 37% 27%, #d5634c, #8c2825 70%); box-shadow: inset 0 0 0 8px #b54b3c, 0 9px 0 #321729, 0 0 72px #612e60; }
 .wax-seal span { font-size: 24px; }
 .result-stars { display: flex; gap: 48px; align-items: center; justify-content: center; }

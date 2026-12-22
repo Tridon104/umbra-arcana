@@ -14,7 +14,8 @@ import type { Foe } from './foes.ts';
 import { setGloom, sound } from './audio.ts';
 import { save, settings } from './settings.ts';
 import { S } from './strings.ts';
-import { backHTML, faceCardHTML, unitHTML } from './ui.ts';
+import { lessonNote, lessonPages, practiceMatch, practiceRival } from './lesson.ts';
+import { faceCardHTML, unitHTML } from './ui.ts';
 
 export interface DuelResult {
   outcome: 'win' | 'loss' | 'draw';
@@ -39,8 +40,8 @@ export interface DuelResult {
 }
 
 const COL_X = [466, 666, 866, 1066, 1266];
-const FOE_Y = 205;
-const YOU_Y = 500;
+const FOE_Y = 190;
+const YOU_Y = 504;
 const UNIT = 150;
 const HAND_W = 154;
 type Frame = { state: MatchState; event: GameEvent };
@@ -113,7 +114,9 @@ export class Match {
   private bogCheese = false;
   private counterflame = false;
   private showTactics = false;
-  private guideOpen = !settings.knowsRules;
+  private live: { state: MatchState; plan: Plan; selected: number | null; targeting: Face | null; passing: boolean; showTactics: boolean; message: string } | null = null;
+  private lessonIndex = 0;
+  private afterLessonRound: MatchState | null = null;
   private passing = false;
   private flash = '';
   private roundAnomaly: MatchState['anomaly'] | null = null;
@@ -130,8 +133,8 @@ export class Match {
     root.classList.toggle('reduce-motion', settings.reducedMotion || settings.skipAnim);
     this.bind();
     this.paint();
-    this.guide(this.guideOpen);
     this.say(lineFor(foe.id, 'open', seed));
+    if (!settings.learnedTable) this.beginLesson();
   }
 
   leave() {
@@ -156,10 +159,10 @@ export class Match {
         <p class="anomaly-rule"></p>
       </header>
       <aside class="score-card">
-        <p class="score-label">FIRST TO ${RULES.starsToWin} STARS</p>
+        <p class="score-label">First to ${RULES.starsToWin} stars</p>
         <div class="stars-now" aria-label="Stars"></div>
         <div class="live-score"><span class="score-preview-label">If rival stays</span><b><i class="you-score">0</i> : <i class="foe-score">0</i></b></div>
-        <button class="tactics-toggle" data-tactics aria-expanded="false">Scoring details ▾</button>
+        <button class="tactics-toggle" data-tactics aria-expanded="false">See possible moves ▾</button>
         <div class="tactics" hidden>
           <p class="initiative"></p><p class="score-why"></p><section class="forecast" aria-label="Possible candle positions"></section>
         </div>
@@ -168,7 +171,7 @@ export class Match {
       <div class="rival-name">${this.foe.name}</div>
       <div class="rival-hand" aria-label="Rival hand"></div>
       <p class="tell-line" hidden></p>
-      <div class="row-title rival-row">RIVAL'S ROW</div><div class="row-title player-row">YOUR ROW</div>
+      <div class="row-title rival-row">Rival</div><div class="row-title player-row">Your row</div>
       <div class="cols">${[0, 1, 2, 3, 4].map(c => `<span class="zone" data-zone="${c}" style="left:${COL_X[c]}px"></span><button class="cell foe-cell" data-side="1" data-col="${c}" style="left:${COL_X[c]}px;top:${FOE_Y}px" aria-label="Rival column ${c + 1}"></button><button class="cell you-cell" data-side="0" data-col="${c}" style="left:${COL_X[c]}px;top:${YOU_Y}px" aria-label="Your column ${c + 1}. Play here."></button>`).join('')}</div>
       <div class="board-cards"></div>
       <div class="table-candle"><img class="saucer" src="art/saucer.webp" alt=""><img class="wax" src="art/candle.webp" alt=""><img class="flame" src="art/hat-flame.webp" alt=""></div>
@@ -176,18 +179,17 @@ export class Match {
       <div class="your-hand" aria-label="Your cards"></div>
       <aside class="inspect" hidden></aside>
       <div class="coach-bar" aria-live="polite">
-        <div class="coach-track"><span data-stage="card">1 Select card</span><span data-stage="column">2 Place it</span><span data-stage="reveal">3 Reveal</span></div>
         <p class="coach"></p><p class="step sr"></p>
         <div class="look-choice" hidden><button data-keep="1">Keep on top</button><button data-keep="0">Send to bottom</button></div>
       </div>
       <aside class="turn-controls">
-        <div class="candle"><div class="left"><b></b><span>Wax remaining</span></div><div class="wax-meter"></div></div>
+        <div class="candle"><div class="left"><b></b><span>wax left</span></div><div class="wax-meter"></div></div>
         <div class="move-panel">
-          <h2>Move the candle</h2>
+          <h2>Candle</h2>
           <div class="moves"><button data-move="-1" aria-label="Move left">←</button><button data-move="0" aria-label="Stay">Stay</button><button data-move="1" aria-label="Move right">→</button></div>
           <p class="preview"></p>
         </div>
-        <button class="end" data-confirm disabled><span>Reveal plans</span></button>
+        <button class="end" data-confirm disabled><span>Reveal</span></button>
         <div class="round-actions"><button data-pass>Pass</button><button data-cancel>Undo</button></div>
       </aside>
       <p class="says-line" aria-live="polite"></p>
@@ -195,41 +197,111 @@ export class Match {
       <ol class="event-log" hidden></ol>
       <nav class="corner"><button data-guide>Learn</button><button data-do="rules">Rules</button><button data-do="leave">Leave</button></nav>
       <nav class="history-nav"><button data-log>Log</button><button data-replay>Replay</button></nav>
-      <div class="quick-guide" hidden role="dialog" aria-modal="true" aria-label="Learn to play">
-        <article>
-          <p class="guide-kicker">WELCOME TO THE TABLE</p>
-          <h1>Win three stars.</h1>
-          <p class="guide-intro">Each round has a new goal. Earn more points than your rival to take a star.</p>
-          <div class="guide-examples">
-            <section><div class="guide-card">${faceCardHTML('bogeye', 118)}</div><h2>1. Choose a creature</h2><p>Play a creature from your hand onto your row. It stays there, but its effect happens only once.</p></section>
-            <section><div class="guide-light-demo"><div class="guide-slots"><i>☾</i><i>☀</i><i>☀</i><i>☀</i><i>☾</i></div><img src="art/hat-flame.webp" alt=""></div><h2>2. Light or shadow?</h2><p>The candle lights three columns. Where you play decides which card effect activates.</p></section>
-            <section><div class="guide-star">★</div><h2>3. Reveal together</h2><p>Move the candle or keep it still. Both players reveal at once. The player with more points wins the star.</p></section>
-          </div>
-          <p class="guide-wax">When wax runs out, the player with more stars wins.</p><button class="guide-start" data-guide-close>Let's play <span>→</span></button>
-        </article>
-      </div>`;
+      <aside class="lesson" role="region" aria-label="Practice round" aria-live="polite" hidden></aside>`;
   }
 
-  private guide(open: boolean) {
-    this.guideOpen = open;
-    const guide = this.root.querySelector<HTMLElement>('.quick-guide')!;
-    guide.hidden = !open;
-    if (open) guide.querySelector<HTMLElement>('[data-guide-close]')?.focus();
-    else if (!settings.knowsRules) save({ knowsRules: true });
+  /** Play on a disposable board. The actual duel, including partially aimed
+   * cards, stays untouched while the lesson runs. */
+  beginLesson() {
+    if (this.busy || this.live || this.gone) return;
+    this.live = {
+      state: this.state, plan: this.plan, selected: this.selected, targeting: this.targeting,
+      passing: this.passing, showTactics: this.showTactics,
+      message: this.root.querySelector('.says-line')!.textContent ?? '',
+    };
+    this.root.querySelector<HTMLElement>('.event-log')!.hidden = true;
+    this.state = practiceMatch();
+    this.clearPlan();
+    this.showTactics = false;
+    this.lessonIndex = 0;
+    this.paint();
+  }
+
+  private clearPlan() {
+    this.plan = emptyPlan();
+    this.selected = this.targeting = null;
+    this.passing = false;
+  }
+
+  private endLesson() {
+    if (!this.live || this.busy) return;
+    const { message, ...duel } = this.live;
+    Object.assign(this, duel);
+    this.live = null;
+    this.roundAnomaly = null;
+    this.afterLessonRound = null;
+    this.say(message);
+    save({ knowsRules: true, learnedTable: true });
+    this.paint();
+    this.root.querySelector<HTMLElement>('[data-guide]')!.focus({ preventScroll: true });
+  }
+
+  private advanceLesson(hit: Element) {
+    if (!this.live || this.busy) return;
+    const page = lessonPages[this.lessonIndex];
+    if (hit.closest('[data-guide-close]')) { this.endLesson(); return; }
+    if (!hit.closest(page.action ? page.focus : '[data-guide-next]')) return;
+    if (page.action === 'reveal') { void this.playLesson(); return; }
+    const next = lessonPages[++this.lessonIndex];
+    if (!next) { this.endLesson(); return; }
+    if (page.action === 'card') this.pickCard(this.state.hands[0][0].uid);
+    else if (page.action === 'space') this.pickCell(0, 0);
+    else if (page.action === 'move') this.pickMove(-1);
+    else {
+      if (next.id === 'next' && this.afterLessonRound) this.state = this.afterLessonRound;
+      sound('click');
+      this.paint();
+    }
+  }
+
+  private async playLesson() {
+    this.busy = true;
+    this.roundAnomaly = this.state.anomaly;
+    const frames: Frame[] = [];
+    resolveRound(this.state, [this.plan, practiceRival(this.state)], (state, event) => {
+      frames.push({ state: cloneMatch(state), event });
+    });
+    await this.playEvents(frames);
+    if (this.gone) return;
+    // Keep the first goal on screen while the player reads the score.
+    this.afterLessonRound = this.state;
+    this.state = frames.findLast(frame => frame.state.round === 1)!.state;
+    this.busy = false;
+    this.roundAnomaly = null;
+    this.clearPlan();
+    this.lessonIndex++;
+    this.paint();
+  }
+
+  private paintLesson() {
+    const note = this.root.querySelector<HTMLElement>('.lesson')!;
+    const page = this.live ? lessonPages[this.lessonIndex] : null;
+    this.root.querySelector('.lesson-focus')?.classList.remove('lesson-focus');
+    note.hidden = !page || this.busy;
+    if (page) this.root.dataset.lesson = page.id;
+    else delete this.root.dataset.lesson;
+    if (!note.hidden && page) {
+      updateHTML(note, lessonNote(page));
+      this.root.querySelector(page.focus)?.classList.add('lesson-focus');
+    }
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>(page ? 'button' : 'button[inert]')) {
+      button.inert = !!page && !button.closest('.lesson') && !button.classList.contains('lesson-focus');
+    }
+    if (!note.hidden && page) {
+      const target = page.action ? this.root.querySelector<HTMLElement>(page.focus) : note.querySelector<HTMLElement>('[data-guide-next]');
+      target?.focus({ preventScroll: true });
+    }
   }
 
   private bind() {
     const signal = this.off.signal;
     this.root.addEventListener('click', e => {
       const hit = e.target as HTMLElement;
-      if (hit.closest('[data-guide-close]')) { this.guide(false); return; }
-      if (hit.closest('[data-guide]')) { this.guide(true); return; }
-      if (this.guideOpen || this.busy || this.state.phase !== 'plan') return;
+      if (this.live) { e.stopPropagation(); this.advanceLesson(hit); return; }
+      if (this.busy || this.state.phase !== 'plan') return;
+      if (hit.closest('[data-guide]')) { this.beginLesson(); return; }
       if (hit.closest('[data-tactics]')) {
         this.showTactics = !this.showTactics;
-        this.root.querySelector('[data-tactics]')!.textContent = this.showTactics ? 'Scoring details ▴' : 'Scoring details ▾';
-        this.root.querySelector<HTMLElement>('.tactics')!.hidden = !this.showTactics;
-        hit.closest('[data-tactics]')!.setAttribute('aria-expanded', String(this.showTactics));
         this.paint();
         return;
       }
@@ -248,13 +320,13 @@ export class Match {
       if (hit.closest('[data-replay]')) void this.replayLast();
     }, { signal });
     addEventListener('keydown', e => {
-      if (this.gone || this.busy || this.guideOpen) return;
+      if (this.gone || this.busy || this.live || this.root.inert) return;
       if (e.key === 'e' || e.key === 'E') void this.commit();
     }, { signal });
   }
 
   cancelChoice() {
-    if (this.guideOpen) { this.guide(false); return true; }
+    if (this.live) { this.endLesson(); return true; }
     if (this.gone || this.busy) return true;
     if (this.selected === null && !this.passing && !this.targeting && this.plan.uid === null && this.plan.move === 0) return false;
     this.plan = emptyPlan();
@@ -509,11 +581,19 @@ export class Match {
     el.textContent = text;
   }
 
-  private scoring(side: Side, col: number) {
+  private scoring(side: Side) {
     const candle = this.shownCandle();
     const score = this.busy ? this.state.lastRound.find(e => e.type === 'SCORE') : undefined;
     const row = this.state.rows[side].map(c => ({ col: c.col, id: c.id, lit: isLit(candle, c.col) !== !!score?.inverted }));
-    return scoringColumns(this.roundAnomaly ?? this.state.anomaly, row).has(col);
+    // A preview must include the planned creature for pairs and replacements.
+    const card = this.state.hands[0].find(c => c.uid === this.plan.uid);
+    const col = this.plan.col;
+    if (side === 0 && !this.busy && col !== null && card && CARDS[card.id].kind === 'creature') {
+      const index = row.findIndex(c => c.col === col);
+      if (index >= 0) row.splice(index, 1);
+      row.push({ col, id: card.id, lit: isLit(candle, col) });
+    }
+    return scoringColumns(this.roundAnomaly ?? this.state.anomaly, row);
   }
 
   private shownCandle() {
@@ -525,12 +605,12 @@ export class Match {
     const state = this.state;
     const anomalyId = this.roundAnomaly ?? state.anomaly;
     const anomaly = anomalyOf(anomalyId);
-    this.root.querySelector('.goal')!.textContent = `Round ${state.round} · Goal`;
+    this.root.querySelector('.goal')!.textContent = `${this.live ? 'Practice' : state.lastLight ? 'Last light' : 'Round ' + state.round}  ·  ${state.first === 0 ? 'You act first' : 'Rival acts first'}`;
     this.root.querySelector('.anomaly-name')!.textContent = anomaly.name;
     this.root.querySelector('.anomaly-rule')!.textContent = anomaly.rule;
     const cases = forecast(state, 0, this.plan);
     const assumed = cases.find(c => c.rivalMove === 0)!;
-    const resolved = this.busy ? state.lastRound.find(e => e.type === 'SCORE') : undefined;
+    const resolved = this.busy || (this.live && this.afterLessonRound && this.state !== this.afterLessonRound) ? state.lastRound.find(e => e.type === 'SCORE') : undefined;
     const scores = resolved?.scores ?? assumed.scores;
     const you = scoreRow(anomalyId, seats(state, 0));
     const foe = scoreRow(anomalyId, seats(state, 1));
@@ -540,6 +620,10 @@ export class Match {
     this.root.querySelector('.score-why')!.textContent = resolved
       ? `You: ${resolved.why[0]}. Rival: ${resolved.why[1]}.`
       : this.busy ? `You: ${you.why}. Rival: ${foe.why}.` : 'Board preview if the rival stays. Effects not included.';
+    const tactics = this.root.querySelector<HTMLElement>('[data-tactics]')!;
+    tactics.textContent = this.showTactics ? 'Hide moves ▴' : 'See possible moves ▾';
+    tactics.setAttribute('aria-expanded', String(this.showTactics));
+    this.root.querySelector<HTMLElement>('.tactics')!.hidden = !this.showTactics;
     const forecastEl = this.root.querySelector<HTMLElement>('.forecast')!;
     forecastEl.hidden = !this.showTactics || this.busy || state.phase !== 'plan';
     forecastEl.innerHTML = forecastEl.hidden ? '' : '<h2>Rival candle choice</h2><div class="forecast-cases">' + cases.map(c =>
@@ -547,7 +631,7 @@ export class Match {
     updateHTML(this.root.querySelector('.stars-now')!, [0, 1].map(side => `<span><em>${side === 0 ? 'You' : this.foe.name}</em><i>${Array.from({ length: RULES.starsToWin }, (_, i) => `<b class="star${i < state.stars[side as Side] ? ' on' : ''}"></b>`).join('')}</i></span>`).join(''));
     this.root.querySelector('.initiative')!.textContent = state.lastLight ? 'Last light. One more chance to break the tie.' : (state.first === 0 ? S.youFirst : S.theyFirst);
     const preview = this.shownCandle();
-    this.root.querySelector('.preview')!.textContent = this.busy ? '' : `Your cost: ${1 + Number(this.plan.move !== 0)} wax · rival may also move`;
+    this.root.querySelector('.preview')!.textContent = this.busy ? '' : `${this.plan.move === 0 ? '1 wax for the round' : '1 round + 1 move = 2 wax'}`;
     this.root.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(btn => {
       const move = Number(btn.dataset.move) as Move;
       btn.disabled = !moveLegal(state.candle, move) || this.busy || this.targeting !== null;
@@ -557,7 +641,7 @@ export class Match {
     this.root.querySelectorAll<HTMLElement>('[data-zone]').forEach(el => {
       const col = Number(el.dataset.zone);
       const lit = isLit(preview, col);
-      el.innerHTML = `<span>${lit ? '☀' : '☾'}</span> ${col + 1} · ${lit ? 'Light' : 'Shadow'}`;
+      el.innerHTML = `<span>${lit ? '☀︎' : '☾'}</span> ${col + 1} · ${lit ? 'Light' : 'Shadow'}`;
       el.classList.toggle('lit', lit);
     });
     const center = COL_X[preview - 1] + 88;
@@ -572,19 +656,20 @@ export class Match {
     updateHTML(waxBox.querySelector('.wax-meter')!, Array.from({ length: RULES.waxStart }, (_, i) => `<i class="${i < state.wax ? 'on' : ''}"></i>`).join(''));
     setGloom(1 - state.wax / RULES.waxStart);
 
+    const scoring = [this.scoring(0), this.scoring(1)];
     const board = this.root.querySelector('.board-cards')!;
     reconcile(board, ([0, 1] as Side[]).flatMap(side => state.rows[side].map(c => {
       const y = side === 0 ? YOU_Y : FOE_Y;
-      const glow = this.scoring(side, c.col) ? ' scores' : '';
-      return `<div data-piece="${c.uid}" class="piece${glow}" style="left:${COL_X[c.col] + 10}px;top:${y + 8}px">${unitHTML(c.id, c.face, UNIT)}${c.guardUntil ? '<i class="guard">Guard</i>' : ''}${c.lockUntil ? '<i class="guard">Lock</i>' : ''}</div>`;
-    })).join('') + state.seals.map(s => `<i data-piece="seal-${s.owner}-${s.col}" class="seal" style="left:${COL_X[s.col] + 42}px;top:${(s.owner === 0 ? YOU_Y : FOE_Y) + 48}px">Seal</i>`).join('') + this.ghostHTML(preview), 'data-piece');
+      const glow = scoring[side].has(c.col) && !(side === 0 && c.uid === this.plan.replaceUid) ? ' scores' : '';
+      return `<div data-piece="${c.uid}" class="piece${glow}" style="left:${COL_X[c.col] + 10}px;top:${y + 8}px">${unitHTML(c.id, this.busy ? c.face : null, UNIT)}${c.guardUntil ? '<i class="guard">Guard</i>' : ''}${c.lockUntil ? '<i class="guard">Lock</i>' : ''}</div>`;
+    })).join('') + state.seals.map(s => `<i data-piece="seal-${s.owner}-${s.col}" class="seal" style="left:${COL_X[s.col] + 42}px;top:${(s.owner === 0 ? YOU_Y : FOE_Y) + 48}px">Seal</i>`).join('') + this.ghostHTML(preview, scoring[0]), 'data-piece');
 
     const hand = this.root.querySelector('.your-hand')!;
     const count = state.hands[0].length;
     const gap = count > 5 ? 13 : 24;
     const start = 954 - (count * (HAND_W + gap) - gap) / 2;
-    reconcile(hand, state.hands[0].map((card, i) => `<button class="hand-card${card.uid === this.selected ? ' chosen' : ''}" data-uid="${card.uid}" aria-label="Select ${CARDS[card.id].name}" aria-pressed="${card.uid === this.selected}" style="left:${start + i * (HAND_W + gap)}px;top:842px">${faceCardHTML(card.id, HAND_W)}</button>`).join(''), "data-uid");
-    this.root.querySelector('.rival-hand')!.innerHTML = state.hands[1].map((_, i) => `<div style="left:${(1685 - (state.hands[1].length * 45 + 3) / 2) + i * 45}px;top:362px">${backHTML(48)}</div>`).join('');
+    reconcile(hand, state.hands[0].map((card, i) => `<button class="hand-card${card.uid === this.selected ? ' chosen' : ''}" data-uid="${card.uid}" aria-label="Select ${CARDS[card.id].name}" aria-pressed="${card.uid === this.selected}" style="left:${start + i * (HAND_W + gap)}px;top:${835 + Math.abs(i - (count - 1) / 2) * 5}px;--angle:${(i - (count - 1) / 2) * 2.4}deg">${faceCardHTML(card.id, HAND_W)}</button>`).join(''), "data-uid");
+    this.root.querySelector('.rival-hand')!.innerHTML = state.hands[1].map((_, i) => `<div style="left:${(1685 - (state.hands[1].length * 45 + 3) / 2) + i * 45}px;top:352px"><img class="rival-back" src="art/star-back.webp" alt=""></div>`).join('');
 
     const inspect = this.root.querySelector<HTMLElement>('.inspect')!;
     const held = state.hands[0].find(c => c.uid === (this.plan.uid ?? this.selected));
@@ -592,7 +677,7 @@ export class Match {
       const face = this.plan.col !== null ? (isLit(preview, this.plan.col) ? 'light' : 'shadow') : null;
       const card = CARDS[held.id];
       inspect.hidden = false;
-      inspect.innerHTML = `<span class="inspect-kind">${card.kind === 'action' ? 'Action · one-use' : 'Creature · stays on table'}</span><h2>${card.name}</h2><div class="effect light ${face === 'light' ? 'on' : ''}"><b>☀ Light</b><p>${card.light}</p></div><div class="effect shadow ${face === 'shadow' ? 'on' : ''}"><b>☾ Shadow</b><p>${card.shadow}</p></div><p class="face-now">${face ? `Preview: ${face} effect if rival stays.` : 'Pick a space on your row.'}</p>`;
+      inspect.innerHTML = `<span class="inspect-kind">${card.kind === 'action' ? 'Action · one-use' : 'Creature · stays on table'}</span><h2>${card.name}</h2><div class="effect light ${face === 'light' ? 'on' : ''}"><b>☀︎ Light</b><p>${card.light}</p></div><div class="effect shadow ${face === 'shadow' ? 'on' : ''}"><b>☾ Shadow</b><p>${card.shadow}</p></div><p class="face-now">${face ? `If the rival stays, ${face} activates.` : 'Pick a space on your row.'}</p>`;
     } else inspect.hidden = true;
 
     const look = this.root.querySelector<HTMLElement>('.look-choice')!;
@@ -612,11 +697,13 @@ export class Match {
       cell.classList.toggle('lit', isLit(preview, col));
       cell.classList.toggle('occupied', !!state.rows[side as Side].find(c => c.col === col));
       const goal = open && this.plan.col === null && held && CARDS[held.id].kind === 'creature' && forecast(state, 0, { ...this.plan, col, pass: false, replaceUid: state.rows[0].length >= RULES.columns ? occupant?.uid ?? null : null }).find(c => c.rivalMove === 0)!.scores[0] > assumed.scores[0];
-      cell.classList.toggle('goal-slot', !!goal);
+      cell.classList.toggle('goal-slot', !!goal && !this.live);
       cell.setAttribute('aria-label', `${side === 0 ? 'Your' : 'Rival'} column ${col + 1}, ${isLit(preview, col) ? 'light' : 'shadow'}${goal ? ', scores toward the goal' : ''}`);
     });
     this.root.classList.toggle('need-card', this.selected === null && !this.busy && !this.passing);
     this.root.classList.toggle('resolving', this.busy);
+    this.root.querySelector<HTMLButtonElement>('[data-guide]')!.disabled = this.busy;
+    this.root.querySelector<HTMLButtonElement>('[data-do="rules"]')!.disabled = this.busy;
     this.root.classList.toggle('need-column', this.selected !== null && this.plan.col === null && !this.targeting);
 
     const confirm = this.root.querySelector<HTMLButtonElement>('[data-confirm]')!;
@@ -631,33 +718,71 @@ export class Match {
     flash.hidden = !this.flash;
     flash.textContent = this.flash;
     this.coachText();
+    this.paintLesson();
   }
 
-  private ghostHTML(preview: number) {
+  private ghostHTML(preview: number, scoring: Set<number>) {
     if (this.busy || this.plan.uid === null || this.plan.col === null) return '';
     const card = this.state.hands[0].find(c => c.uid === this.plan.uid);
     if (!card) return '';
     if (CARDS[card.id].kind === 'action') return `<div data-piece="ghost" class="piece ghost spell-preview" style="left:${COL_X[this.plan.col] + 10}px;top:${YOU_Y + 8}px">${faceCardHTML(card.id, 130)}</div>`;
     if (this.state.rows[0].some(c => c.col === this.plan.col) && this.plan.replaceUid === null) return '';
     const face = isLit(preview, this.plan.col) ? 'light' : 'shadow';
-    return `<div data-piece="ghost" class="piece ghost" style="left:${COL_X[this.plan.col] + 10}px;top:${YOU_Y + 8}px">${unitHTML(card.id, face, UNIT)}</div>`;
+    return `<div data-piece="ghost" class="piece ghost${scoring.has(this.plan.col) ? ' scores' : ''}" style="left:${COL_X[this.plan.col] + 10}px;top:${YOU_Y + 8}px">${unitHTML(card.id, face, UNIT)}</div>`;
   }
 
   private coachText() {
     const el = this.root.querySelector('.coach')!;
     const step = this.root.querySelector('.step')!;
     const phase = this.busy ? 'resolving' : this.targeting || (this.selected !== null && this.plan.col === null) ? 'column' : this.ready() ? 'reveal' : 'card';
-    this.root.querySelectorAll<HTMLElement>('[data-stage]').forEach(item => item.classList.toggle('active', item.dataset.stage === phase));
     step.textContent = phase;
-    if (this.busy) { el.textContent = 'Both plans revealed · watch the table'; return; }
-    if (this.targeting) {
-      const card = this.state.hands[0].find(c => c.uid === this.plan.uid);
-      const look = card && needOf(card.id, this.targeting) === 'look';
-      el.textContent = look ? 'Choose what to do with the top card.' : `Pick a glowing target for the ${this.targeting} effect.`;
-    } else if (this.passing) el.textContent = 'Passing this round. Choose the candle and reveal.';
-    else if (!this.state.hands[0].length) el.textContent = 'No cards left. Choose the candle and reveal.';
-    else if (this.selected === null) el.textContent = 'Tap a card in your hand to start.';
-    else if (this.plan.col === null) el.textContent = 'Tap a space in your row. ✦ could score if the rival stays.';
-    else el.textContent = 'Move the candle if you wish, then reveal both plans.';
+    if (this.live && !this.busy) {
+      const page = lessonPages[this.lessonIndex];
+      const tips: Record<string, string> = {
+        goal: 'Practice hand · Your duel will wait.',
+        hand: 'Choose Bog Eye from your hand.',
+        place: 'Place Bog Eye in column 1.',
+        move: 'Column 1 is dark. Move the candle left.',
+        reveal: 'Bog Eye is in the light. Reveal both plans.',
+        score: '★  You won the star, 1–0.',
+        wax: '11 wax  −  1 round  −  1 move  =  9 wax',
+        next: 'Old Diver is in shadow. Now he scores!',
+      };
+      el.textContent = tips[page.id];
+      return;
+    }
+    const held = this.state.hands[0].find(c => c.uid === this.plan.uid);
+    if (this.busy) { el.textContent = 'Both plans are in. Watch the candle.'; return; }
+    if (this.targeting && held) {
+      const need = needOf(held.id, this.targeting);
+      const shift = this.plan[this.targeting].uid !== undefined;
+      const top = this.state.decks[0][0];
+      const aim = {
+        'own-adjacent': 'Choose a neighbour to protect.',
+        'enemy-zone': 'Choose a rival to swap with.',
+        'rival-free': 'Seal a free space on the top row.',
+        'enemy-shift': shift ? 'Choose where to push it.' : 'Pick a rival to push.',
+        'step-lit': 'Choose a lit space to step into.',
+        'ally-shift': shift ? 'Choose where to move it.' : 'Choose an ally to move.',
+        'seal': 'Choose a seal to break.',
+        'own-creature': 'Choose an ally to discard.',
+        'look': top ? `Top card · ${CARDS[top.id].name}` : 'The deck is empty. Either choice skips the effect.',
+        'shadow-cell': 'Choose a space in shadow.',
+        'own-swap': 'Choose an ally to swap with.',
+        'own-seal': 'Break a seal on your row.',
+        'none': '', 'tie-step': '',
+      }[need];
+      el.textContent = need === 'look' ? aim : `${this.targeting === 'light' ? 'Light' : 'Shadow'} plan · ${aim}`;
+    } else if (this.passing || !this.state.hands[0].length) el.textContent = 'Passing · Choose the candle position and reveal.';
+    else if (!held) el.textContent = 'Choose a card from your hand.';
+    else if (this.plan.col === null) {
+      if (CARDS[held.id].kind === 'action') el.textContent = 'Choose a column to cast your action.';
+      else if (this.state.rows[0].length === RULES.columns) el.textContent = 'Row full · Choose a creature to replace.';
+      else if (!this.root.querySelector('.you-cell.open')) el.textContent = 'No space · Pick an action or pass.';
+      else el.textContent = this.root.querySelector('.goal-slot') ? 'Choose a space.  ✦  could score this round.' : 'Choose a space on the bottom row.';
+    } else {
+      const face = isLit(this.shownCandle(), this.plan.col) ? 'Light' : 'Shadow';
+      el.textContent = `${CARDS[held.id].name} · ${face} if the rival stays. Move or reveal.`;
+    }
   }
 }

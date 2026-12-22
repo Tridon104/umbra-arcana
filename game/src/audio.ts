@@ -1,6 +1,7 @@
 import { settings } from './settings.ts';
 
 export type Sound =
+  | 'foil' | 'common' | 'unusual' | 'arcane'
   | 'draw' | 'place' | 'down' | 'hit' | 'hurt' | 'die' | 'strike' | 'burn' | 'dark'
   | 'caught' | 'wrong' | 'click' | 'spell' | 'win' | 'lose' | 'closed';
 
@@ -227,6 +228,19 @@ const ring = (at: number, note: number, level: number, length: number) =>
   osc('triangle', hz(note), hz(note), at, length, envelope(at, level, 0.005, length, cards));
 
 const SOUNDS: Record<Sound, (t: number) => void> = {
+  foil: t => {
+    hiss(t, .26, .025, .24, 'highpass', 2000, 6200);
+    for (let i = 0; i < 10; i++) hiss(t + i * .019, .19, .002, .035, 'bandpass', 5500, 1500);
+    thump(t + .2, .48, 180, 62, .28);
+    [50, 62, 69].forEach((n, i) => ring(t + .26 + i * .08, n, .12, .72));
+  },
+  common: t => { thump(t, .18, 245, 100, .1); ring(t, 69, .16, .43); },
+  unusual: t => [69, 76, 81].forEach((n, i) => ring(t + i * .064, n, .16, .72)),
+  arcane: t => {
+    thump(t, .44, 126, 46, .52);
+    hiss(t, .11, .13, .68, 'bandpass', 850, 5800);
+    [50, 62, 69, 74, 77, 81, 88].forEach((n, i) => ring(t + i * .059, n, .17, 1.24));
+  },
   draw: t => hiss(t, 0.22, 0.03, 0.12, 'bandpass', 1800, 4200),
   place: t => { hiss(t, 0.3, 0.002, 0.07, 'lowpass', 2600, 700); thump(t, 0.5, 170, 70, 0.13); },
   down: t => { hiss(t, 0.18, 0.02, 0.16, 'bandpass', 900, 500); thump(t + 0.05, 0.35, 120, 60, 0.12); },

@@ -13,6 +13,7 @@ export interface Settings {
   skipAnim: boolean;
   readable: boolean;
   knowsRules: boolean;
+  learnedTable: boolean;
   tutorialDone: boolean;
   played: number;
   nights: number;
@@ -48,7 +49,7 @@ const DEFAULTS: Settings = {
   schemaVersion: 4,
   music: 70, cards: 85, wind: 40, master: 80,
   reducedMotion: false, skipAnim: false, readable: false,
-  knowsRules: false, tutorialDone: false,
+  knowsRules: false, learnedTable: false, tutorialDone: false,
   played: 0, nights: 0, dawns: 0, stars: [], eggs: [], read: 0,
   dust: 0, collection: starterCollection(), deck: STARTER.slice(),
   missions: {}, secrets: [], unlocked: ['cheddar'],

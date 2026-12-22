@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CARDS, CARD_IDS, STARTER } from '../src/rules/cards.ts';
 import { RULES } from '../src/rules/config.ts';
-import { claimMission, finishPack, markMission, openPack, packOdds } from '../src/progress.ts';
+import { claimMission, finishPack, markMission, openPack, packOdds, testPack } from '../src/progress.ts';
 import { settings } from '../src/settings.ts';
 
 beforeEach(() => {
@@ -52,4 +52,21 @@ describe('earned packs', () => {
     expect(STARTER).toHaveLength(RULES.deckSize);
     expect(CARD_IDS.filter(id => !STARTER.includes(id))).toEqual(['smoke', 'clock']);
   });
+});
+
+it('opens unlimited test packs on a full save without disturbing a pending reward', () => {
+  settings.dust = 0;
+  settings.freePacks = 1;
+  openPack(103);
+  settings.collection = Object.fromEntries(CARD_IDS.map(id => [id, RULES.maxCopies]));
+  const before = structuredClone(settings);
+  const seen = new Set();
+  for (let seed = 0; seed < 1000; seed++) {
+    const pack = testPack(seed);
+    expect(pack).toHaveLength(RULES.packSize);
+    expect(CARDS[pack[0]].rarity).not.toBe('common');
+    for (const id of pack) seen.add(id);
+  }
+  expect(seen).toEqual(new Set(CARD_IDS));
+  expect(settings).toEqual(before);
 });
