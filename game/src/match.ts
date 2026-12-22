@@ -96,6 +96,7 @@ export class Match {
   private accused: number | null = null;
   private drag: { uid: number; x: number; y: number; moved: boolean } | null = null;
   private target: number | null = null;
+  private cardsUp = false;
   private gone = false;
   private stoppers = new Set<() => void>();
   private gotAway = 0;
@@ -357,9 +358,17 @@ export class Match {
         return this.wait(180);
       case 'finale':
         this.panel('');
-        this.$('.dark i').style.cssText = '';
-        this.root.dataset.light = 'all';
-        return this.caption('Cards up', 'Liars burn. The rest hit once more.');
+        this.cardsUp = true;
+        this.light();
+        for (const p of this.pieces.values()) this.shade(p);
+        await this.caption('Cards up', 'Liars burn. The rest hit once more.');
+        // The engine only reports the liars, so the honest cards turn over here.
+        for (const p of this.pieces.values()) if (p.claim === p.id) {
+          p.claim = null;
+          await this.flip(p, unitHTML(p.id, p.hp, UNIT_W));
+          await this.wait(160);
+        }
+        return;
       case 'over':
         return;
     }
@@ -443,7 +452,7 @@ export class Match {
   }
 
   private shade(p: Piece) {
-    p.el.classList.toggle('dim', p.lane !== null && !laneLit(this.s, p.lane));
+    p.el.classList.toggle('dim', p.lane !== null && !this.cardsUp && !laneLit(this.s, p.lane));
   }
 
   private move(p: Piece, ms = 260) {
@@ -563,7 +572,7 @@ export class Match {
   }
 
   private light() {
-    this.root.dataset.light = this.view.wax > RULES.sidesDark ? 'all' : this.view.wax > 0 ? 'middle' : 'none';
+    this.root.dataset.light = this.cardsUp || this.view.wax > RULES.sidesDark ? 'all' : this.view.wax > 0 ? 'middle' : 'none';
   }
 
   private status() {
