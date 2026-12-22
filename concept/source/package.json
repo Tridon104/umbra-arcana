@@ -1,0 +1,13 @@
+{
+  "name": "umbra-arcana-concept",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@fontsource/londrina-solid": "^5.3.1",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6"
+  }
+}

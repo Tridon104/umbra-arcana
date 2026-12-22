@@ -1,39 +1,52 @@
 # Umbra Arcana
 
-Gioco di carte per PC (Steam / Epic Games), cupo e magico, con testi in inglese. Una giovane scienziata con occhialoni d'ottone sfida Mister Smoke, una creatura di fumo viola con tuba e candela, sul tetto di un vecchio osservatorio. Questa cartella contiene per ora la fase di concept design.
+Gioco di carte per PC (Steam / Epic Games), cupo e magico, con testi in inglese. Una giovane scienziata sfida Mister Smoke, una creatura di fumo con tuba e candela, sul tetto di un vecchio osservatorio. Per ora il progetto contiene la fase di concept design.
 
 ## Direzione artistica
 
-- **Resa:** cartoon stilizzato con rifinitura da produzione commerciale (riferimenti: Supercell, Marvel Snap, Fortnite, Balatro): luce morbida, luci di contorno, forme grandi e leggibili.
-- **Palette:** notte viola profonda, verde acqua, accenti arancio caldi e fumo viola.
-- **Tema:** magia e scienza occulta: atomi, fiale, osservatorio, fumo.
-- **Carte:** cornice smussata in metallo e smalto, il cui colore indica la rarità (Common ardesia, Rare verde acqua, Epic viola, Legendary arancio). Gemma esagonale del costo in alto a sinistra, illustrazione a tutta carta, nome su un cartiglio, attacco (spada arancio) e vita (cuore rosso) in basso. Il dorso è viola con l'atomo arancio e la tuba.
-- **Campo:** due metà (viola sopra, verde acqua sotto) con un cono di luce al centro. Il mana sono cristalli blu.
-- **UI:** in inglese, con pulsanti lucidi e smussati, pannelli a pillola per valute e vita, e numeri grandi con il bordo.
+- **Disegno:** contorno a pennello irregolare, colori pieni, una sola ombra netta. Niente bagliori, scintille, sfumature o cornici metalliche.
+- **Palette:** notte viola, verde acqua, arancio, prugna, giallo e color crema per testi e carte.
+- **Tono:** umorismo asciutto. I personaggi sono annoiati, stanchi o imbronciati, non mostri che ringhiano.
+- **Carte:** bordo crema, disegno grande su un colore pieno, costo in alto a sinistra, attacco (arancio) e vita (cuore rosso) sul disegno, nome sotto. I puntini indicano la rarità, da uno a quattro.
+- **UI:** insegne dipinte come quelle del menu e testo direttamente sulla scena. Font: Londrina Solid.
 
-## Carte di riferimento
-
-| Carta | Rarità | Costo | Attacco / Vita |
-| --- | --- | --- | --- |
-| Bog Eye | Common | 1 | 1 / 2 |
-| Cheddar Fiend | Common | 2 | 2 / 3 |
-| Vial of Doom | Rare (magia) | 2 | Deal 4 damage. |
-| Toad Hexer | Rare | 3 | 3 / 4 |
-| Voltjelly | Epic | 4 | 4 / 4 |
-| Mister Smoke | Legendary | 7 | 7 / 7 |
-
-## Schermate concept (`concept/`)
+## Schermate (`concept/`)
 
 | File | Schermata |
 | --- | --- |
-| `01-main-menu.jpg` | Menu principale: Mister Smoke sul tetto dell'osservatorio |
-| `02-matchmaking.jpg` | Ricerca avversario: schermata VS divisa in diagonale |
-| `03-match.jpg` | Partita: campo diviso, mano, mana, vita, timer, End Turn |
-| `04-pack-opening.jpg` | Apertura di una busta con carta leggendaria |
-| `05-deck.jpg` | Collezione a griglia con filtri e il pannello del mazzo |
-| `06-victory.jpg` | Vittoria: ricompense, statistiche, Continue / Play Again |
-| `07-card-design.jpg` | Foglio di design delle carte, rarità e dorso |
+| `01-main-menu.jpg` | Menu principale (dipinto v4, insegne in inglese) |
+| `02-matchmaking.jpg` | Ricerca avversario: la sedia di fronte è vuota |
+| `03-match.jpg` | Partita (dipinto v4, pulsante in inglese) |
+| `04-pack-opening.jpg` | Busta aperta sul tavolo, ultima carta da girare |
+| `05-deck.jpg` | Collezione e mazzo da 20 carte |
+| `06-victory.jpg` | Vittoria: lei porta il cappello di Mister Smoke |
+| `07-card-design.jpg` | Le otto carte e il dorso |
 
-`concept/archivio/` contiene le versioni precedenti: `v1/` (primo cartoon), `direzioni/` (le tre proposte di stile), `v2-serigrafia/` (grafica piatta), `v3-3d/` (3D in prima persona), `v4-cartoon/` (cartoon colorato, versione italiana) e `v5-adult/` (versione cupa per adulti).
+## Carte
 
-Le immagini sono concept generati: alcuni dettagli minori, come le miniature nella lista del mazzo, vanno sistemati in fase di UI finale.
+| Carta | Costo | Attacco / Vita | Rarità | Copie nel mazzo |
+| --- | --- | --- | --- | --- |
+| Bog Eye | 1 | 1 / 2 | 1 | 3 |
+| Ember Imp | 1 | 2 / 1 | 1 | 3 |
+| Cheddar Fiend | 2 | 2 / 3 | 1 | 3 |
+| Vial of Doom | 2 | magia: Deal 4 damage. | 2 | 3 |
+| Toad Hexer | 3 | 3 / 4 | 2 | 3 |
+| Voltjelly | 4 | 4 / 4 | 3 | 2 |
+| Old Diver | 5 | 3 / 7 | 3 | 2 |
+| Mister Smoke | 7 | 7 / 7 | 4 | 1 |
+
+## Rigenerare le schermate
+
+Le illustrazioni in `concept/source/art/` sono generate con AI. Carte, testi e interfaccia sono impaginati in HTML/CSS: i dati delle carte sono in `screens.mjs`, lo stile in `style.css`. Servono Node 20+ e Chrome.
+
+```bash
+cd concept/source
+npm install
+npm run render
+```
+
+Se Chrome non si trova in `/usr/local/bin/google-chrome`, indica il percorso con `CHROME_PATH`.
+
+## Archivio
+
+`concept/archivio/` contiene le versioni precedenti: `v1/`, `direzioni/`, `v2-serigrafia/`, `v3-3d/`, `v4-cartoon/` (da cui vengono menu e campo), `v5-adult/` e `v6-glossy/`.
