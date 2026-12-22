@@ -33,7 +33,10 @@ let girlTaps = 0;
 let shopKnocks = 0;
 
 function fit() {
-  scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+  // Mobile innerWidth can include the unscaled 1920px stage overflow.
+  // The actual layout viewport must determine the scale on touch devices.
+  const { clientWidth, clientHeight } = document.documentElement;
+  scale = Math.min(clientWidth / 1920, clientHeight / 1080);
   stage.style.transform = `translate(-50%,-50%) scale(${scale})`;
 }
 addEventListener('resize', fit);
