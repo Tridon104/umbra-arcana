@@ -2,12 +2,35 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>game</title>
+    <meta name="theme-color" content="#0b0719" />
+    <meta name="description" content="A card game by the light of one candle. When it burns low, you can lie." />
+    <meta property="og:title" content="Umbra Arcana" />
+    <meta property="og:image" content="/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/webp" href="art/hat-flame.webp" />
+    <title>Umbra Arcana</title>
   </head>
   <body>
-    <div id="app"></div>
+    <svg class="defs" aria-hidden="true">
+      <filter id="rough" x="-5%" y="-5%" width="110%" height="112%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="3" /><feDisplacementMap in="SourceGraphic" scale="4" /></filter>
+      <filter id="rough-fine" x="-5%" y="-5%" width="112%" height="112%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="8" /><feDisplacementMap in="SourceGraphic" scale="3" /></filter>
+      <filter id="burn" x="-8%" y="-8%" width="118%" height="118%" color-interpolation-filters="sRGB">
+        <feTurbulence id="burn-noise" type="fractalNoise" baseFrequency=".02" numOctaves="3" result="n" />
+        <feColorMatrix id="burn-keep" in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  16 0 0 0 0" result="keep" />
+        <feColorMatrix id="burn-ember" in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  16 0 0 0 0" result="wide" />
+        <feFlood flood-color="#f08a24" />
+        <feComposite in2="wide" operator="in" />
+        <feComposite in2="SourceAlpha" operator="in" result="edge" />
+        <feComposite in="SourceGraphic" in2="keep" operator="in" result="left" />
+        <feMerge><feMergeNode in="edge" /><feMergeNode in="left" /></feMerge>
+      </filter>
+    </svg>
+    <div id="stage"></div>
+    <div id="turn"><b>Turn your screen</b><span>The table is wider than it is tall.</span></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

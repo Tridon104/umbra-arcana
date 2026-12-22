@@ -31,6 +31,7 @@ const cut = async (img, left, top, width, height) => sharp(await sharp(img).extr
 for (const id of ['bogeye', 'imp', 'cheddar', 'vial', 'toad', 'jelly', 'diver', 'smoke']) await webp(await sharp(src(`${id}.jpg`)).resize(600).toBuffer(), `${id}.webp`);
 for (const [from, to] of [['bg-table', 'table'], ['bg-waiting', 'waiting'], ['bg-victory', 'victory'], ['bg-defeat', 'defeat']]) await webp(src(`${from}.jpg`), `${to}.webp`, 88);
 await webp(join(here, '..', '01-main-menu.jpg'), 'menu.webp', 88);
+await sharp(join(here, '..', '01-main-menu.jpg')).extract({ left: 660, top: 0, width: 1260, height: 662 }).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 84 }).toFile(join(here, '..', '..', 'game', 'public', 'og.jpg'));
 
 // Smoke's hat flame is its own picture, so it can tremble.
 const hole = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><path d="M684 86H764V150L752 176 716 183 696 176 684 150Z"/></svg>');

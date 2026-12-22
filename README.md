@@ -1,6 +1,6 @@
 # Umbra Arcana
 
-Gioco di carte per PC (Steam / Epic Games), cupo e magico, con testi in inglese. Una giovane scienziata sfida Mister Smoke, una creatura di fumo con tuba e candela, sul tetto di un vecchio osservatorio. Per ora il progetto contiene la fase di concept design.
+Gioco di carte per PC (Steam / Epic Games), cupo e magico, con testi in inglese. Una giovane scienziata sfida Mister Smoke, una creatura di fumo con tuba e candela, sul tetto di un vecchio osservatorio. Il progetto contiene la prima partita giocabile, contro il computer, e i concept da cui nasce.
 
 ## Direzione artistica
 
@@ -21,22 +21,53 @@ Gioco di carte per PC (Steam / Epic Games), cupo e magico, con testi in inglese.
 | `05-deck.jpg` | Collezione e mazzo da 20 carte |
 | `06-victory.jpg` | Vittoria: lei porta il cappello di Mister Smoke |
 | `07-card-design.jpg` | Le otto carte e il dorso |
-| `08-in-the-dark.jpg` | Proposta: al buio Mister Smoke dichiara una carta, credergli o no |
-| `09-caught.jpg` | Proposta: il fiammifero rivela la bugia |
+| `08-in-the-dark.jpg` | Al buio Mister Smoke dichiara una carta, credergli o no |
+| `09-caught.jpg` | Il fiammifero rivela la bugia |
 | `10-shop.jpg` | Shop: Mister Smoke al carretto |
 | `11-settings.jpg` | Impostazioni, sezione audio |
 
-## Proposta di gioco: la candela
+Le schermate 03, 08 e 09 sono nate prima del gioco: mostrano ancora il mana o numeri vecchi. Buste e shop esistono solo come concept.
 
-Da confermare. *A card game where you can cheat, but only in the dark.*
+## Il gioco (`game/`)
 
-- **Una sola candela per tutti e due.** Non c'è mana: ogni carta giocata consuma cera pari al suo costo. Si parte da 20.
-- **La luce si restringe.** Con più di 12 di cera tutto il tavolo è illuminato, da 12 a 1 solo il centro, a 0 niente.
-- **Alla luce si gioca scoperto.** Al buio la carta va coperta e si dichiara cos'è. Vale come la carta dichiarata, e si paga la cera di quella.
-- **Tre fiammiferi a testa.** Uno serve a scoprire una carta avversaria. Se era una bugia, la carta brucia. Se era vera, chi ha dubitato subisce il suo attacco.
-- **Il mazzo è un indizio.** Le copie per carta sono poche e note, quindi se sul tavolo ci sono tre Old Diver almeno uno è falso.
+*You share one candle. When it burns low, you can lie.*
 
-I numeri sono un punto di partenza da provare giocando. `03-match.jpg` mostra ancora il mana: va aggiornata se la proposta passa.
+```bash
+cd game
+npm install
+npm run dev      # gioca in locale
+npm test         # regole ed equilibrio
+npm run sim      # migliaia di partite simulate
+npm run build    # versione da pubblicare, in game/dist
+```
+
+### Regole
+
+1. **Una candela per tutti e due**, 30 di cera. Ogni carta ne brucia quanto il suo costo. Nel tuo turno continui a giocare finché non hai bruciato più di lui.
+2. **A fine turno le tue carte colpiscono** quella di fronte, oppure l'avversario se la corsia è vuota. La candela perde 1. Si parte da 25 di vita.
+3. **A 18 di cera le corsie laterali vanno al buio**, a 0 anche il centro.
+4. **Al buio la carta va coperta e dici tu cos'è.** Combatte come la carta dichiarata e brucia sempre 2 di cera.
+5. **Tre fiammiferi a testa.** Una bugia scoperta brucia. Se era vero, chi ha dubitato subisce l'attacco della carta.
+6. **A candela spenta** resta un turno a testa. Poi le carte si girano, le bugie bruciano, le altre colpiscono ancora e vince chi ha più vita.
+
+La fiamma sul cappello di Mister Smoke trema nel 70% delle sue bugie e nel 20% delle sue verità.
+
+### Perché questi numeri
+
+Il simulatore ha cambiato due regole della prima idea. Pagando la carta dichiarata, mentire non conveniva mai: ora al buio tutto costa 2. Con un limite fisso di carte per turno la più grossa era sempre la scelta giusta: ora conta chi ha bruciato di più. I test controllano che nessun modo di giocare fisso (sempre onesto, sempre bugiardo, mai un dubbio) batta stabilmente Mister Smoke.
+
+### File
+
+| File | Contenuto |
+| --- | --- |
+| `src/cards.ts` | Carte e mazzo |
+| `src/game.ts` | Regole, senza grafica. `RULES` contiene tutti i numeri |
+| `src/smoke.ts` | Come gioca, mente e dubita Mister Smoke |
+| `src/match.ts` | Tavolo, animazioni, mouse e tastiera |
+| `src/screens.ts` | Menu, regole, mazzo, impostazioni, finale |
+| `src/audio.ts` | Valzer, vento ed effetti, generati al momento con WebAudio |
+
+Le immagini in `game/public/` si rigenerano con `npm run game-art` in `concept/source`.
 
 ## Carte
 
