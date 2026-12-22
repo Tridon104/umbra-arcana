@@ -1,28 +1,29 @@
 # Umbra Arcana
 
-Gioco di carte dallo stile cupo e magico. Questa cartella contiene per ora la fase di concept design.
+Gioco di carte per PC dallo stile cupo e magico. Giochi a carte, in prima persona, contro Il Silente: un mazziere cornuto e mascherato, seduto in una cappella abbandonata sotto una luna rossa. Questa cartella contiene per ora la fase di concept design.
 
-## Direzione artistica: serigrafia occulta
+## Direzione artistica
 
-- **Tre inchiostri, nient'altro:** blu notte, carta avorio, rosso vermiglio. Niente oro, bagliori, sfumature o particelle luminose.
-- **Texture di stampa:** retino a punti, leggero fuori registro, grana della carta.
-- **Illustrazione:** silhouette piatte e simboliche (il corvo, la falena, il Silente, la luna rossa, la mano con l'occhio).
-- **Tipografia:** serif editoriale, maiuscoletto per menu ed etichette; i menu sono testuali, senza pulsanti-box.
-- **Il "magico"** si esprime con gesti fisici di stampa e carta: timbri a inchiostro, sigilli di ceralacca, carta che si strappa, figure che si sgretolano in retino.
-- **Carte:** formato tarocco, doppia cornice sottile, costo in un cerchio rosso, attacco (pugnale) e vita (cuore) negli angoli, nastro rosso per le rare. Dorso blu con occhio e losanga rossa.
+- **Resa:** 3D stilizzato con texture dipinte a mano, luce cinematografica e profondità di campo (riferimenti: Inscryption, Slay the Spire 2, Hades).
+- **Inquadratura:** prima persona al tavolo da gioco. Il tavolo è il centro del gioco: carte, mana, punti vita e pulsanti sono oggetti fisici sul tavolo.
+- **Palette:** ombre blu notte quasi nere, avorio, rosso vermiglio, con un solo tocco ambra caldo dalla candela. Niente oro né bagliori fantasy.
+- **Carte:** grafica piatta da serigrafia stampata su carte fisiche in formato tarocco: silhouette blu, accenti rossi, costo in un cerchio rosso, attacco (pugnale) e vita (cuore) negli angoli, nastro rosso per le rare.
+- **Oggetti di gioco:** il mana sono perle di vetro rosso in una ciotola di ottone, i punti vita sono targhette d'osso, "Fine turno" è un sigillo di ceralacca e i pacchetti sono buste sigillate.
+- **UI sovrapposta:** minima, serif in maiuscoletto avorio, con i tasti indicati (`[ESC]`, `[SPAZIO]`, `[INVIO]`).
 
 ## Schermate concept (`concept/`)
 
 | File | Schermata |
 | --- | --- |
-| `01-menu-principale.jpg` | Menu principale: Gioca, Pacchetti, Mazzo, Negozio, Opzioni |
-| `02-ricerca-partita.jpg` | Caricamento / ricerca avversario |
-| `03-partita.jpg` | Partita: campo a due file, mana, punti vita, mano, Fine turno |
-| `04-apertura-pacchetti.jpg` | Apertura pacchetto con busta e sigillo di ceralacca |
-| `05-mazzo.jpg` | Collezione e costruzione del mazzo |
-| `06-vittoria.jpg` | Vittoria con ricompense e timbro di rango |
+| `00-key-art-steam.jpg` | Key art / capsula per la pagina Steam |
+| `01-menu-principale.jpg` | Menu principale: Il Silente al tavolo, menu testuale a sinistra |
+| `02-ricerca-partita.jpg` | Caricamento / ricerca avversario: corridoio verso il tavolo |
+| `03-partita.jpg` | Partita: tavolo con campo 2x3, mana, punti vita, mano, Fine turno |
+| `04-apertura-pacchetti.jpg` | Apertura di una busta con sigillo di ceralacca |
+| `05-mazzo.jpg` | Collezione in una teca di velluto e mazzo scritto in un grimorio |
+| `06-vittoria.jpg` | Vittoria: Il Silente si sgretola, ricompense sul tavolo |
 | `07-design-carte.jpg` | Foglio di design delle carte e dorso |
 
-`concept/archivio/` contiene la prima versione scartata (`v1/`) e le tre direzioni proposte (`direzioni/`).
+`concept/archivio/` contiene le versioni precedenti: `v1/` (cartoon colorato), `v2-serigrafia/` (grafica piatta) e `direzioni/` (le tre proposte di stile).
 
-Le immagini sono concept generati: alcuni dettagli (numeri di costo e statistiche delle carte) non sono ancora coerenti tra una schermata e l'altra e vanno fissati in fase di UI finale.
+Le immagini sono concept generati: costi e statistiche delle carte non sono ancora coerenti tra una schermata e l'altra e vanno fissati in fase di UI finale.
