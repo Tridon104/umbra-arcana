@@ -1,9 +1,9 @@
-import { anomalyOf } from './rules/anomalies.ts';
+import { anomalyOf, scoreRow } from './rules/anomalies.ts';
 import { choosePlan, lineFor, PROFILES, tellFor } from './rules/bot.ts';
 import { CARDS, needOf, type Face } from './rules/cards.ts';
 import { RULES } from './rules/config.ts';
 import {
-  aimsFor, createMatch, isLit, liveScore, moveLegal, planError, replay, resolveRound,
+  aimAllowed, aimsFor, createMatch, isLit, liveScore, moveLegal, planError, replay, resolveRound, seats,
   type GameEvent, type MatchState, type Move, type Plan, type Side,
 } from './rules/engine.ts';
 import { emptyPlan } from './rules/types.ts';
@@ -84,6 +84,7 @@ export class Match {
   private coach = 0;
   private passing = false;
   private flash = '';
+  private roundAnomaly: MatchState['anomaly'] | null = null;
   private off = new AbortController();
   private resolveEnd: ((result: DuelResult | null) => void) | null = null;
 
@@ -184,8 +185,18 @@ export class Match {
     addEventListener('keydown', e => {
       if (this.gone || this.busy) return;
       if (e.key === 'e' || e.key === 'E') void this.commit();
-      if (e.key === 'Escape') { this.plan = emptyPlan(); this.selected = null; this.targeting = null; this.paint(); }
     }, { signal });
+  }
+
+  cancelChoice() {
+    if (this.gone || this.busy) return true;
+    if (this.selected === null && !this.passing && !this.targeting && this.plan.uid === null) return false;
+    this.plan = emptyPlan();
+    this.selected = null;
+    this.targeting = null;
+    this.passing = false;
+    this.paint();
+    return true;
   }
 
   private pickCard(uid: number) {
@@ -269,9 +280,7 @@ export class Match {
     else aim.col = col;
     const options = aimsFor(this.state, 0, need, this.plan.col);
     const ready = need === 'enemy-shift' || need === 'ally-shift' ? aim.uid !== undefined && aim.dir !== undefined : true;
-    if (ready && (options.length === 0 || !planError(this.state, 0, { ...this.plan, [this.targeting]: aim }))) {
-      this.advanceTarget();
-    }
+    if (ready && aimAllowed(options, aim, need)) this.advanceTarget();
     this.paint();
   }
 
@@ -299,6 +308,7 @@ export class Match {
   private async commit() {
     if (this.busy || this.state.phase !== 'plan' || !this.ready()) return;
     this.busy = true;
+    this.roundAnomaly = this.state.anomaly;
     const mine = this.plan.pass || this.state.hands[0].length === 0
       ? { ...emptyPlan(), move: this.plan.move }
       : { ...this.plan, pass: false };
@@ -341,6 +351,7 @@ export class Match {
     this.selected = null;
     this.passing = false;
     this.busy = false;
+    this.roundAnomaly = null;
     if (this.gone) return;
     if (this.state.outcome) {
       const lastDrop = this.state.wax === 0 && this.state.outcome === 'win';
@@ -423,8 +434,9 @@ export class Match {
   }
 
   private scoring(side: Side, col: number, id: string) {
-    const lit = isLit(this.state.candle, col);
-    const anomaly = this.state.anomaly;
+    const candle = this.shownCandle();
+    const lit = isLit(candle, col);
+    const anomaly = this.roundAnomaly ?? this.state.anomaly;
     if (anomaly === 'moonwalk') return !lit;
     if (anomaly === 'spotlight') return lit;
     if (anomaly === 'center') return col === 2;
@@ -434,19 +446,26 @@ export class Match {
     return false;
   }
 
+  private shownCandle() {
+    if (this.busy || this.state.phase !== 'plan') return this.state.candle;
+    return Math.min(4, Math.max(2, this.state.candle + this.plan.move));
+  }
+
   private paint() {
     const state = this.state;
-    const anomaly = anomalyOf(state.anomaly);
+    const anomalyId = this.roundAnomaly ?? state.anomaly;
+    const anomaly = anomalyOf(anomalyId);
     this.root.querySelector('.anomaly-name')!.textContent = anomaly.name;
     this.root.querySelector('.anomaly-rule')!.textContent = anomaly.rule;
-    const you = liveScore(state, 0);
-    const foe = liveScore(state, 1);
+    const inverted = state.invert % 2 === 1;
+    const you = this.busy ? scoreRow(anomalyId, seats(state, 0, inverted)) : liveScore(state, 0);
+    const foe = this.busy ? scoreRow(anomalyId, seats(state, 1, inverted)) : liveScore(state, 1);
     this.root.querySelector('.you-score')!.textContent = String(you.score);
     this.root.querySelector('.foe-score')!.textContent = String(foe.score);
     this.root.querySelector('.score-why')!.textContent = `You: ${you.why}. Rival: ${foe.why}.`;
     this.root.querySelector('.stars-now')!.innerHTML = [0, 1].map(side => `<span>${side === 0 ? 'You' : this.foe.name} ${Array.from({ length: RULES.starsToWin }, (_, i) => `<b class="star${i < state.stars[side as Side] ? ' on' : ''}"></b>`).join('')}</span>`).join('');
     this.root.querySelector('.initiative')!.textContent = state.lastLight ? 'Last light. One more chance to break the tie.' : (state.first === 0 ? S.youFirst : S.theyFirst);
-    const preview = Math.min(4, Math.max(2, state.candle + this.plan.move));
+    const preview = this.shownCandle();
     this.root.querySelector('.preview')!.textContent = `If they stay, the candle ends on column ${preview}. Their choice can change it. A move costs 1 wax.`;
     this.root.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(btn => {
       const move = Number(btn.dataset.move) as Move;
@@ -454,16 +473,16 @@ export class Match {
       btn.classList.toggle('on', this.plan.move === move);
     });
     this.root.querySelectorAll<HTMLElement>('.shade i').forEach((el, col) => {
-      el.classList.toggle('lit', isLit(state.candle, col));
+      el.classList.toggle('lit', isLit(preview, col));
       el.classList.toggle('preview-lit', isLit(preview, col));
     });
     this.root.querySelectorAll<HTMLElement>('[data-zone]').forEach(el => {
       const col = Number(el.dataset.zone);
-      el.textContent = `${col + 1} · ${isLit(state.candle, col) ? S.light : S.shadow}`;
-      el.classList.toggle('lit', isLit(state.candle, col));
+      el.textContent = `${col + 1} · ${isLit(preview, col) ? S.light : S.shadow}`;
+      el.classList.toggle('lit', isLit(preview, col));
     });
     const tableCandle = this.root.querySelector<HTMLElement>('.table-candle')!;
-    tableCandle.style.left = `${COL_X[state.candle - 1] + 36}px`;
+    tableCandle.style.left = `${COL_X[preview - 1] + 36}px`;
     const waxBox = this.root.querySelector<HTMLElement>('.candle')!;
     const waxH = state.wax <= 0 ? 18 : 36 + (state.wax / RULES.waxStart) * 280;
     waxBox.style.setProperty('--h', `${waxH}px`);
@@ -477,7 +496,7 @@ export class Match {
       const y = side === 0 ? YOU_Y : FOE_Y;
       const glow = this.scoring(side, c.col, c.id) ? ' scores' : '';
       return `<div class="piece${glow}" style="left:${COL_X[c.col] + 18}px;top:${y + 6}px">${unitHTML(c.id, c.face, UNIT)}${c.guardUntil ? '<i class="guard">Guard</i>' : ''}${c.lockUntil ? '<i class="guard">Lock</i>' : ''}</div>`;
-    })).join('') + state.seals.map(s => `<i class="seal" style="left:${COL_X[s.col] + 42}px;top:${(s.owner === 0 ? YOU_Y : FOE_Y) + 48}px">Seal</i>`).join('');
+    })).join('') + state.seals.map(s => `<i class="seal" style="left:${COL_X[s.col] + 42}px;top:${(s.owner === 0 ? YOU_Y : FOE_Y) + 48}px">Seal</i>`).join('') + this.ghostHTML(preview);
 
     const hand = this.root.querySelector('.your-hand')!;
     const count = state.hands[0].length;
@@ -504,7 +523,7 @@ export class Match {
       cell.classList.toggle('open', open);
       cell.classList.toggle('aim', this.targeting !== null);
       cell.classList.toggle('picked', this.plan.col === col && side === 0);
-      cell.classList.toggle('lit', isLit(state.candle, col));
+      cell.classList.toggle('lit', isLit(preview, col));
     });
     this.root.classList.toggle('need-card', this.selected === null && !this.busy);
     this.root.classList.toggle('need-column', this.selected !== null && this.plan.col === null && !this.targeting);
@@ -517,6 +536,15 @@ export class Match {
     flash.hidden = !this.flash;
     flash.textContent = this.flash;
     this.coachText();
+  }
+
+  private ghostHTML(preview: number) {
+    if (this.busy || this.plan.uid === null || this.plan.col === null) return '';
+    const card = this.state.hands[0].find(c => c.uid === this.plan.uid);
+    if (!card || CARDS[card.id].kind !== 'creature') return '';
+    if (this.state.rows[0].some(c => c.col === this.plan.col) && this.plan.replaceUid === null) return '';
+    const face = isLit(preview, this.plan.col) ? 'light' : 'shadow';
+    return `<div class="piece ghost" style="left:${COL_X[this.plan.col] + 18}px;top:${YOU_Y + 6}px">${unitHTML(card.id, face, UNIT)}</div>`;
   }
 
   private coachText() {

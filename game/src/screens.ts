@@ -103,7 +103,7 @@ export const options = () => `
   <div class="fill flat"></div>
   <div class="abs band"></div>
   <div class="abs" style="left:80px;top:56px">${back('Settings', 76)}</div>
-  <div class="abs" style="left:700px;top:150px;width:1080px">
+  <div class="abs settings-list" style="left:700px;top:132px;width:1080px">
     ${slider('master', 'Master')}${slider('music', 'Music')}${slider('cards', 'Cards and table')}${slider('wind', 'Wind on the roof')}
     ${toggle('reducedMotion', 'Reduced motion')}${toggle('skipAnim', 'Skip animations')}${toggle('readable', 'Larger text')}
     <div class="opt"><span>How to play</span><button class="text" data-do="rules">Read the rules</button></div>
@@ -200,7 +200,7 @@ export const packs = (opts: { cracks?: number; flipped?: boolean[] } = {}) => {
         <p>${cracks < 3 ? 'Click the wax seal three times. Then turn each card.' : 'Turn each card. The last one likes to wait.'}</p>
         ${cracks < 3 ? `<button class="wax-seal${cracks ? ' cracked' : ''}" data-do="crack-seal" aria-label="Break the wax seal"><b>${3 - cracks}</b><span>Wax seal</span></button>` : `
           <div class="pack-cards">${pending.map((id, i) => flipped[i]
-            ? `<button class="pack-flip on" data-flip="${i}">${faceCardHTML(id, 210)}<em>${CARDS[id].rarity}</em></button>`
+            ? `<button class="pack-flip on" data-flip="${i}">${faceCardHTML(id, 210)}<em>${CARDS[id].rarity}</em><b class="pull-tag">${pullLabel(id, i, pending)}</b></button>`
             : `<button class="pack-flip" data-flip="${i}">${'<div class="card back" style="--w:210px"><div class="art"><span>Turn</span></div></div>'}</button>`).join('')}</div>
           ${allFlipped ? sign('Put them away', 'orange', 'finish-pack', 'position:relative;width:340px;height:90px;margin-top:24px', 42, -0.5) : '<p class="note">Click a face-down card.</p>'}`}
       ` : `
@@ -221,6 +221,12 @@ export const shop = () => `
     <p>${S.shopSoon}</p>
     <button class="shop-counter" data-shop-knock aria-label="Knock on the counter">The counter is closed. The wood is warm.</button>
   </div>`;
+
+function pullLabel(id: CardId, index: number, pending: CardId[]) {
+  const earlier = pending.slice(0, index + 1).filter(card => card === id).length;
+  const before = owned(id) - pending.filter(card => card === id).length;
+  return before + earlier === 1 ? 'New' : 'Copy';
+}
 
 export const quickPick = () => `
   <div class="fill flat"></div>

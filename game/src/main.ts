@@ -19,6 +19,7 @@ let scale = 1;
 let match: Match | null = null;
 let visit = 0;
 let nightId = 0;
+let stopNightPick: (() => void) | null = null;
 let closeOverlay: (() => void) | null = null;
 let deckFilter: 'all' | Rarity = 'all';
 let deckQuery = '';
@@ -47,7 +48,13 @@ function show(name: string, html = '') {
   return screen;
 }
 
+function cancelNightPick() {
+  stopNightPick?.();
+  stopNightPick = null;
+}
+
 function menu() {
+  cancelNightPick();
   setGloom(0.15);
   show('menu', screens.menu());
 }
@@ -157,14 +164,21 @@ async function night() {
     show('night', screens.nightMap(played, played === 0 ? 'Three duels. The candle is full again at every table.' : 'Pick the next table.'));
     const foeId = await new Promise<FoeId | null>(done => {
       const on = (e: Event) => {
+        if (!stage.querySelector('.night')) return;
         const seat = (e.target as Element).closest<HTMLElement>('[data-seat]');
         const leave = (e.target as Element).closest('[data-do=menu]');
         if (!seat && !leave) return;
         stage.removeEventListener('click', on);
+        stopNightPick = null;
         done(seat?.dataset.seat as FoeId | undefined ?? null);
       };
       stage.addEventListener('click', on);
+      stopNightPick = () => {
+        stage.removeEventListener('click', on);
+        done(null);
+      };
     });
+    stopNightPick = null;
     if (nightId !== mine || !foeId) return;
     const result = await sit(foeId, false);
     if (nightId !== mine) return;
@@ -194,7 +208,7 @@ function refreshDeck() {
 
 const ACTIONS: Record<string, () => void> = {
   play: () => void night(),
-  quick: () => show('quick', screens.quickPick()),
+  quick: () => { cancelNightPick(); show('quick', screens.quickPick()); },
   again: () => void night(),
   rematch: () => { closeOverlay?.(); void sit(lastFoe, lastQuick); },
   tonight: () => { closeOverlay?.(); void night(); },
@@ -238,7 +252,12 @@ stage.addEventListener('click', e => {
     if (x > 1560 && y > 300 && y < 520) found('dome', 'The telescope still points at the empty part of the sky.');
   }
   const seat = hit.closest<HTMLElement>('[data-seat]');
-  if (seat?.dataset.seat && stage.querySelector('.quick')) { void sit(seat.dataset.seat as FoeId, true).then(menu); return; }
+  if (seat?.dataset.seat && stage.querySelector('.quick')) {
+    void sit(seat.dataset.seat as FoeId, true).then(() => {
+      if (stage.querySelector('.match') || stage.querySelector('.waiting')) menu();
+    });
+    return;
+  }
   const filter = hit.closest<HTMLElement>('[data-filter]');
   if (filter?.dataset.filter) { deckFilter = filter.dataset.filter as 'all' | Rarity; refreshDeck(); return; }
   const add = hit.closest<HTMLElement>('[data-add]');
@@ -295,7 +314,15 @@ stage.addEventListener('click', e => {
 
 stage.addEventListener('input', e => {
   const input = e.target as HTMLInputElement;
-  if (input.dataset.search !== undefined) { deckQuery = input.value; return; }
+  if (input.dataset.search !== undefined) {
+    deckQuery = input.value;
+    const caret = input.selectionStart ?? deckQuery.length;
+    refreshDeck();
+    const next = stage.querySelector<HTMLInputElement>('[data-search]');
+    next?.focus();
+    next?.setSelectionRange(caret, caret);
+    return;
+  }
   const key = input.dataset.set as 'master' | 'music' | 'cards' | 'wind' | undefined;
   if (!key) return;
   save({ [key]: Number(input.value) });
@@ -313,7 +340,7 @@ addEventListener('keydown', e => {
   wake();
   if (e.key !== 'Escape') return;
   if (closeOverlay) closeOverlay();
-  else if (match) ACTIONS.leave();
+  else if (match) { if (!match.cancelChoice()) ACTIONS.leave(); }
   else if (!stage.querySelector('.menu')) menu();
 });
 addEventListener('pointerdown', wake, { capture: true });

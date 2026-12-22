@@ -33,7 +33,7 @@ Play apre Tonight: tre duelli, tavoli che si sbloccano vincendo. Quick Duel è u
 | `game/src/progress.ts` | Collezione, buste, missioni |
 | `game/src/screens.ts` | Menu e schermate fuori dal tavolo |
 
-Le quattro carte nuove (Wax Moth, Paper Crow, Sleepwalker, Crooked Clock) usano un segnaposto dichiarato finché non ci sono illustrazioni originali.
+Wax Moth, Paper Crow, Sleepwalker e Crooked Clock hanno un disegno proprio sul tavolo e in mano.
 
 ## Concept
 

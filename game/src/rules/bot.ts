@@ -12,7 +12,7 @@ export interface Profile {
 }
 
 export const PROFILES: Record<Style, Profile> = {
-  cheddar: { style: 'cheddar', skill: 0.45, mistake: 0.28 },
+  cheddar: { style: 'cheddar', skill: 0.18, mistake: 0.42 },
   imp: { style: 'imp', skill: 0.7, mistake: 0.08 },
   toad: { style: 'toad', skill: 0.75, mistake: 0.06 },
   diver: { style: 'diver', skill: 0.8, mistake: 0.04 },

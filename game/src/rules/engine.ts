@@ -214,7 +214,7 @@ function aimKey(aim: Aim) {
   return `${aim.uid ?? ''}:${aim.col ?? ''}:${aim.dir ?? ''}:${aim.keep ?? ''}`;
 }
 
-function aimAllowed(options: Aim[], aim: Aim, need: Need) {
+export function aimAllowed(options: Aim[], aim: Aim, need: Need) {
   if (need === 'none' || need === 'tie-step') return true;
   if (!options.length) return true;
   return options.some(o => aimKey(o) === aimKey(aim) || (need === 'look' && o.keep === aim.keep) || (need === 'seal' && o.col === aim.col && o.uid === aim.uid));
