@@ -5,7 +5,7 @@ import { MISSIONS, deckError, owned, packOdds } from './progress.ts';
 import { CHAPTERS } from './story.ts';
 import { settings } from './settings.ts';
 import { S } from './strings.ts';
-import { ARROW, cardHTML, sign, stripHTML } from './ui.ts';
+import { ARROW, cardHTML, faceCardHTML, sign, stripHTML } from './ui.ts';
 import type { DuelResult } from './duel.ts';
 
 const SIGNS: [string, string, number, number, number, number][] = [
@@ -52,29 +52,30 @@ export const leaving = () => `
     ${sign('Leave', 'grey', 'menu', 'position:relative;width:300px;height:84px', 44, 0.8)}
   </div>`;
 
+const escapeText = (value: string) => value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+
 export const deck = (filter: 'all' | Rarity = 'all', query = '') => {
   const ids = CARD_IDS.filter(id => (filter === 'all' || CARDS[id].rarity === filter) && CARDS[id].name.toLowerCase().includes(query.toLowerCase()));
   const used = (id: CardId) => settings.deck.filter(card => card === id).length;
-  const light = settings.deck.filter(id => CARDS[id].lightNeed !== 'none').length;
-  const shadow = settings.deck.filter(id => CARDS[id].shadowNeed !== 'none').length;
   const problem = deckError();
   return `
   <div class="fill flat"></div>
-  <div class="abs" style="left:80px;top:50px">${back('Deck')}</div>
+  <div class="abs" style="left:70px;top:42px">${back('Collection')}</div>
   <div class="deck-tools">
-    <button class="text" data-filter="all">All</button>
-    <button class="text" data-filter="common">Common</button>
-    <button class="text" data-filter="unusual">Unusual</button>
-    <button class="text" data-filter="arcane">Arcane</button>
-    <input data-search value="${query}" placeholder="Search" aria-label="Search cards">
+    <button class="text${filter === 'all' ? ' on' : ''}" data-filter="all">All</button>
+    <button class="text${filter === 'common' ? ' on' : ''}" data-filter="common">Common</button>
+    <button class="text${filter === 'unusual' ? ' on' : ''}" data-filter="unusual">Unusual</button>
+    <button class="text${filter === 'arcane' ? ' on' : ''}" data-filter="arcane">Arcane</button>
+    <input data-search value="${escapeText(query)}" placeholder="Search" aria-label="Search cards">
   </div>
-  <div class="abs grid deck-grid">${ids.map(id => `<button class="deck-pick" data-add="${id}">${cardHTML(id, 210)}<span>${used(id)} in deck, ${owned(id)} owned</span></button>`).join('')}</div>
+  <p class="deck-hint">Click a card to add one copy. The deck holds 15.</p>
+  <div class="abs grid deck-grid">${ids.map(id => `<button class="deck-pick" data-add="${id}" aria-label="Add ${CARDS[id].name}">${faceCardHTML(id, 220)}<span>${used(id)} in deck · ${owned(id)} owned</span></button>`).join('') || '<p class="note">No card matches.</p>'}</div>
   <div class="abs side">
     <h1 style="font-size:64px">Night Shift</h1>
-    <p>${settings.deck.length} cards. ${problem ?? 'The deck is legal.'}</p>
-    <p>${light} cards ask for a Light target. ${shadow} ask for a Shadow target.</p>
-    ${CARD_IDS.filter(id => used(id)).map(id => `<button class="text" data-remove="${id}">${stripHTML(id, owned(id), used(id))}</button>`).join('')}
-    ${sign('Save deck', 'orange', 'save-deck', 'position:absolute;left:60px;bottom:44px;width:280px;height:84px', 40, -0.6)}
+    <p>${settings.deck.length} of 15 cards. ${problem ?? 'Ready to play.'}</p>
+    <p class="side-hint">Click a name to remove one copy.</p>
+    <div class="deck-list">${CARD_IDS.filter(id => used(id)).map(id => `<button class="deck-row" data-remove="${id}">${stripHTML(id, owned(id), used(id))}</button>`).join('')}</div>
+    ${sign('Save', 'orange', 'save-deck', 'position:absolute;left:175px;bottom:36px;width:280px;height:88px', 48, -0.6)}
   </div>`;
 };
 

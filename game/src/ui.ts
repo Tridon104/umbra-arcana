@@ -42,6 +42,15 @@ export function cardHTML(id: CardId, w: number, face: Face | null = null) {
   </div>`;
 }
 
+/** Hand and collection cards keep the painted frame: picture, name, rarity. */
+export function faceCardHTML(id: CardId, w: number) {
+  const c = CARDS[id];
+  return `<div class="card face-card${c.kind === 'action' ? ' spell' : ''}" style="--w:${w}px">
+    <div class="art">${art(id)}</div>
+    <div class="foot"><div class="name">${c.name}</div><div class="pips" aria-label="${c.rarity}">${'<i></i>'.repeat(RARITY_PIPS[c.rarity])}</div></div>
+  </div>`;
+}
+
 export function unitHTML(id: CardId, face: Face | null, w: number) {
   const c = CARDS[id];
   const tag = face ? (face === 'light' ? 'Light' : 'Shadow') : '';
