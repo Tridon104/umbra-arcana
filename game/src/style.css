@@ -480,3 +480,76 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 34px; background: var
 .shop-counter { display: block; margin-top: 36px; font-size: 32px; color: var(--dim); border-bottom: 4px solid transparent; }
 .shop-counter:hover { border-color: var(--orange); color: var(--cream); }
 .deck-grid { height: 742px; }
+
+/* Board feedback: legal cells are actionable, not every painted seat. */
+.match .cell:disabled { cursor: default; border-color: transparent; }
+.match .cell.open, .match .cell.aim { border-color: #dbb878; border-style: dashed; z-index: 6; }
+.match .cell.aim { border-color: #9de4d8; background: rgb(33 128 124 / .18); }
+.match .cell.picked { border: 4px solid var(--yellow); }
+.match .cell.open:hover, .match .cell.aim:hover { border-color: #ffe08a; }
+.match .hud { width: 470px; padding: 14px 16px; background: rgb(23 16 43 / .9); border: 3px solid #443562; border-radius: 12px; }
+.match .forecast { margin-top: 10px; }
+.match .forecast h2 { font-size: 19px; color: var(--dim); }
+.match .forecast-cases { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 6px; }
+.match .forecast-cases div { background: #2b2046; border: 2px solid #514067; border-radius: 6px; text-align: center; padding: 3px; }
+.match .forecast-cases span, .match .forecast-cases small { display: block; font-size: 16px; color: var(--dim); }
+.match .forecast-cases b { display: block; font-size: 29px; color: var(--yellow); }
+.match .forecast > p { font-size: 18px; color: var(--dim); margin-top: 4px; }
+.match .inspect { top: 480px; max-height: 330px; overflow: auto; }
+.match .coach-bar { left: 510px; top: 705px; width: 980px; }
+.match .coach-bar .coach { font-size: 26px; }
+.match .coach-bar .text:disabled { opacity: .4; }
+.match .coach-bar .preview, .match .says-line { font-size: 18px; }
+.match .coach-bar .moves button, .match .look-choice button { font-size: 23px; }
+.match .coach-bar .text { font-size: 22px; }
+.deck-pick:disabled { opacity: .65; }
+.deck-invalid { position: absolute; bottom: 36px; left: 36px; right: 36px; color: var(--yellow); }
+.result-missions { width: min(1050px, 85%); background: #2b2046; padding: 14px 28px; border: 3px solid #55466d; text-align: center; }
+.result-missions b { color: var(--yellow); display: block; font-size: 30px; }
+.result-missions span { font-size: 28px; color: var(--cream); }
+.mission-list progress { display: block; width: 100%; height: 12px; accent-color: var(--teal); margin: 8px 0; }
+.pack-stage { top: 125px; }
+.sealed-pack { height: 280px; width: 220px; }
+.pack-stage h1 { font-size: 72px; }
+.pack-stage p { font-size: 28px; }
+.pack-stage .odds { font-size: 23px; }
+.pack-flip.rarity-arcane .card { box-shadow: 0 0 24px #caa8ef; }
+.pack-flip.rarity-unusual .card { box-shadow: 0 0 18px #65cbbc; }
+@media (prefers-reduced-motion: reduce) { .pack-flip.on, .screen { animation: none; } }
+.match .hud { max-height: 494px; overflow: auto; }
+.match .anomaly-name { font-size: 42px; }
+.match .inspect { top: 535px; max-height: 290px; }
+.match .coach-bar { left: 548px; top: 708px; width: 886px; height: 139px; padding: 5px 12px; background: rgb(23 16 43 / .9); border: 2px solid #443562; border-radius: 8px; }
+.match .coach-bar .coach { font-size: 24px; white-space: normal; }
+.match .coach-bar .step { font-size: 18px; }
+.match .coach-bar .moves { margin-top: 3px; }
+.match .coach-bar .look-choice { position: absolute; left: 12px; top: 45px; margin: 0; }
+.match .coach-bar:has(.look-choice:not([hidden])) .moves { visibility: hidden; }
+.match .coach-bar .round-actions { position: absolute; right: 12px; top: 46px; display: flex; gap: 18px; }
+.match .coach-bar .round-actions .text { font-size: 23px; margin: 0; }
+.match .coach-bar .preview, .match .coach-bar .says-line { margin-top: 2px; min-height: 0; line-height: 1.1; }
+.match .end span { font-size: 45px; }
+.match .end.ready { animation: none; }
+.match .end.ready span { box-shadow: inset 0 0 0 5px #f1984d, 0 0 0 10px #4b4660, 0 0 0 15px var(--ink), 0 0 28px #dcb03a; }
+.match.reduce-motion *, .match.reduce-motion *::before, .match.reduce-motion *::after { animation: none !important; transition: none !important; }
+.match .coach-bar .says-line { font-size: 16px; }
+.rules-cols > section { max-height: 745px; overflow: auto; padding-right: 12px; }
+/* The pack ceremony uses the existing observatory artwork and honest rarity cues. */
+.pack-night { background: radial-gradient(ellipse at 50% 30%, rgb(75 55 126 / .32), rgb(12 7 28 / .94) 76%), linear-gradient(rgb(20 12 39 / .72), rgb(20 12 39 / .85)), url('/art/table.webp') center / cover; }
+.sealed-pack { position: relative; border: 5px solid #211331; background: linear-gradient(145deg, #674783, #3c265d 48%, #25153b); border-radius: 12px; box-shadow: inset 0 0 0 3px #ab8154, inset 0 0 0 9px #3a284d, 0 13px 0 #17102b, 0 0 64px rgb(157 107 209 / .24); gap: 5px; }
+.sealed-pack .pack-mark { position: absolute; top: 16px; left: 18px; right: 18px; color: #b59c71; font-size: 24px; }
+.sealed-pack i { width: 65px; height: 65px; display: grid; place-items: center; margin: 20px auto 5px; font-size: 34px; font-style: normal; color: #f0c58d; background: radial-gradient(circle at 35% 30%, #b54935, #7d2426); border: 3px solid #542126; box-shadow: inset 0 0 0 4px #a4483a, 0 4px 0 #311629; }
+.sealed-pack b { color: #f1dab0; font-size: 43px; line-height: .9; text-transform: uppercase; }
+.sealed-pack > span:last-child { color: #c8b9cf; font-size: 20px; }
+.pack-flip .card { border-radius: 12px; }
+.pack-flip:not(.on):hover .card { outline: 3px solid #bba06c; }
+.pack-flip.rarity-arcane em { color: #dfb5ff; }
+.pack-flip.rarity-unusual em { color: #9de4d8; }
+.pack-flip.rarity-common em { color: #e1d5bc; }
+.pack-flip .pull-tag { font-size: 24px; }
+.wax-seal { background: radial-gradient(circle at 37% 27%, #d5634c, #8c2825 70%); box-shadow: inset 0 0 0 8px #b54b3c, 0 9px 0 #321729, 0 0 72px #612e60; }
+.wax-seal span { font-size: 24px; }
+.result-stars { display: flex; gap: 48px; align-items: center; justify-content: center; }
+.result-stars span { display: flex; align-items: center; gap: 10px; font-size: 32px; }
+.result-stars .star { width: 38px; height: 38px; }
+.screen.reduce-motion, .screen.reduce-motion * { animation: none !important; transition: none !important; }

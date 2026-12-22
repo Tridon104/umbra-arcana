@@ -1,5 +1,5 @@
 import { CARDS } from './cards.ts';
-import { cloneMatch, legalPlans, liveScore, resolveRound, type MatchState, type Plan, type Side } from './engine.ts';
+import { cloneMatch, legalPlans, resolveRound, type MatchState, type Plan, type Side } from './engine.ts';
 import { pick, rngFrom } from './rng.ts';
 
 export type Style = 'cheddar' | 'imp' | 'toad' | 'diver' | 'smoke';
@@ -24,9 +24,17 @@ function value(state: MatchState, side: Side, plan: Plan, style: Style) {
   const stay: Plan = { pass: true, uid: null, col: null, replaceUid: null, move: 0, light: {}, shadow: {} };
   const pair: [Plan, Plan] = side === 0 ? [plan, stay] : [stay, plan];
   try { resolveRound(next, pair); } catch { return -999; }
-  const mine = liveScore(next, side).score;
-  const theirs = liveScore(next, side === 0 ? 1 : 0).score;
-  let score = (mine - theirs) * 5 + next.stars[side] * 8;
+  // resolveRound has already advanced to the next anomaly. Score the actual
+  // completed round, not the next one.
+  const result = next.lastRound.find(event => event.type === 'SCORE');
+  const opponent = side === 0 ? 1 : 0;
+  const mine = result?.scores[side] ?? 0;
+  const theirs = result?.scores[opponent] ?? 0;
+  let score = (mine - theirs) * 5 + (next.stars[side] - next.stars[opponent]) * 8;
+  if (next.outcome === (side === 0 ? 'win' : 'loss')) score += 60;
+  if (next.outcome === (side === 0 ? 'loss' : 'win')) score -= 60;
+  score += (next.rows[side].length - next.rows[opponent].length) * 0.8;
+  if (plan.move !== 0 && next.stars[side] <= next.stars[opponent]) score -= 0.8;
   if (mine > theirs) score += 3;
   if (plan.col !== null && state.rows[side === 0 ? 1 : 0].some(c => c.col === plan.col)) score -= 1.2;
   const played = plan.uid === null ? null : state.hands[side].find(c => c.uid === plan.uid);
@@ -35,7 +43,7 @@ function value(state: MatchState, side: Side, plan: Plan, style: Style) {
     if (near) score += 2;
   }
   if (style === 'imp') {
-    if (plan.move !== 0) score += 1.5;
+    if (plan.move !== 0 && next.stars[side] > next.stars[opponent]) score += 1.5;
     if (played?.id === 'imp') score += 2;
     if (next.wax < state.wax) score += 1;
   }

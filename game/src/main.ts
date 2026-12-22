@@ -7,7 +7,7 @@ import { foeOf, type FoeId } from './foes.ts';
 import { CHAPTERS } from './story.ts';
 import { Match, type DuelResult } from './duel.ts';
 import * as screens from './screens.ts';
-import { bumpMission, claimMission, deckError, finishPack, grantDuel, markMission, openPack, setMissionProgress, tonightOmen, unlockNext } from './progress.ts';
+import { MISSIONS, bumpMission, claimMission, deckError, finishPack, grantDuel, markMission, openPack, setMissionProgress, tonightOmen, unlockNext } from './progress.ts';
 import { CARD_IDS } from './rules/cards.ts';
 import { save, settings } from './settings.ts';
 import { RULES } from './rules/config.ts';
@@ -20,11 +20,10 @@ let match: Match | null = null;
 let visit = 0;
 let nightId = 0;
 let stopNightPick: (() => void) | null = null;
-let closeOverlay: (() => void) | null = null;
+let closeOverlay: ((action?: string) => void) | null = null;
 let deckFilter: 'all' | Rarity = 'all';
 let deckQuery = '';
-let lastFoe: FoeId = 'cheddar';
-let lastQuick = false;
+let deckDraft: CardId[] = [];
 let packCracks = 0;
 let packFlipped: boolean[] = [];
 let girlTaps = 0;
@@ -39,10 +38,12 @@ fit();
 
 function show(name: string, html = '') {
   visit++;
+  cancelStory?.();
   match?.leave();
   match = null;
   const screen = document.createElement('main');
   screen.className = `screen ${name}`;
+  screen.classList.toggle('reduce-motion', settings.reducedMotion || settings.skipAnim);
   screen.innerHTML = html;
   stage.replaceChildren(screen);
   return screen;
@@ -54,6 +55,7 @@ function cancelNightPick() {
 }
 
 function menu() {
+  nightId++;
   cancelNightPick();
   setGloom(0.15);
   show('menu', screens.menu());
@@ -61,12 +63,22 @@ function menu() {
 
 const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
 
-function pressed(action: string) {
-  return new Promise<void>(done => {
+let cancelStory: (() => void) | null = null;
+
+function storyChoice() {
+  return new Promise<'next' | 'skip' | 'cancel'>(done => {
+    const finish = (choice: 'next' | 'skip' | 'cancel') => {
+      stage.removeEventListener('click', on);
+      cancelStory = null;
+      done(choice);
+    };
     const on = (e: Event) => {
-      if ((e.target as Element).closest?.(`[data-do=${action}]`)) { stage.removeEventListener('click', on); done(); }
+      const action = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do;
+      if (action === 'story-next') finish('next');
+      if (action === 'story-skip') finish('skip');
     };
     stage.addEventListener('click', on);
+    cancelStory = () => finish('cancel');
   });
 }
 
@@ -74,19 +86,19 @@ async function story(chapter: number) {
   for (let page = 0; page < CHAPTERS[chapter].pages.length; page++) {
     show('story', screens.storyPage(chapter, page));
     const mine = visit;
-    const skip = await Promise.race([pressed('story-next').then(() => false), pressed('story-skip').then(() => true)]);
-    if (visit !== mine) return;
-    if (skip) break;
+    const choice = await storyChoice();
+    if (visit !== mine || choice === 'cancel') return;
+    if (choice === 'skip') break;
   }
   save({ read: Math.max(settings.read, chapter + 1) });
 }
 
 function overlay(html: string) {
-  return new Promise<void>(done => {
+  return new Promise<string>(done => {
     const el = element(html);
     stage.append(el);
     el.querySelector<HTMLElement>('.sign')?.focus({ preventScroll: true });
-    closeOverlay = () => { closeOverlay = null; el.remove(); done(); };
+    closeOverlay = (action = 'close') => { closeOverlay = null; el.remove(); done(action); };
   });
 }
 
@@ -101,7 +113,7 @@ function noteMissions(result: DuelResult, foeId: FoeId) {
   if (result.playedShadow && !settings.playedFaces.includes('shadow')) save({ playedFaces: [...settings.playedFaces, 'shadow'] });
   setMissionProgress('two-faces', settings.playedFaces.length);
   for (const anomaly of result.starAnomalies) {
-    if (anomaly === 'moonwalk' || anomaly === 'spotlight' || anomaly === 'center' || anomaly === 'edges' || anomaly === 'company' || anomaly === 'pair') {
+    if (anomaly === 'moonwalk' || anomaly === 'spotlight' || anomaly === 'center' || anomaly === 'edges' || anomaly === 'company' || anomaly === 'pair' || anomaly === 'threshold' || anomaly === 'orbit' || anomaly === 'chain') {
       markMission(anomaly);
     }
   }
@@ -113,6 +125,7 @@ function noteMissions(result: DuelResult, foeId: FoeId) {
   if (result.sealed) markMission('seal-break');
   if (result.inverted) markMission('invert');
   if (result.bogCheese) markMission('bog-cheese');
+  if (result.counterflame) markMission('counterflame');
   setMissionProgress('full-shelf', CARD_IDS.filter(id => (settings.collection[id] ?? 0) > 0).length);
 }
 
@@ -126,8 +139,6 @@ function omenBonus(result: DuelResult) {
 }
 
 async function sit(foeId: FoeId, quick: boolean) {
-  lastFoe = foeId;
-  lastQuick = quick;
   const foe = foeOf(foeId);
   show('waiting', screens.waiting(foe.name));
   const v = visit;
@@ -140,18 +151,20 @@ async function sit(foeId: FoeId, quick: boolean) {
   const result = await current.run();
   if (!result || match !== current) return null;
   const before = settings.dust;
+  const completed = new Set(MISSIONS.filter(m => settings.missions[m.id]?.done).map(m => m.id));
   const first = settings.played === 0;
   grantDuel(result.outcome === 'win');
-  const bonus = omenBonus(result);
+  const bonus = quick ? 0 : omenBonus(result);
   if (bonus) save({ dust: settings.dust + bonus });
   noteMissions(result, foeId);
   if (result.outcome === 'win') {
     unlockNext(foeId);
     sound('win');
   } else sound('lose');
-  if (first) save({ tutorialDone: true, freePack: true });
-  await overlay(screens.duelResult(foe, result, settings.dust - before));
-  return result;
+  if (first) save({ tutorialDone: true, freePacks: settings.freePacks + 1 });
+  const missions = MISSIONS.filter(m => settings.missions[m.id]?.done && !completed.has(m.id)).map(m => m.name);
+  const action = await overlay(screens.duelResult(foe, result, settings.dust - before, quick, missions));
+  return { result, action };
 }
 
 async function night() {
@@ -180,15 +193,21 @@ async function night() {
     });
     stopNightPick = null;
     if (nightId !== mine || !foeId) return;
-    const result = await sit(foeId, false);
-    if (nightId !== mine) return;
-    if (!result) return;
+    const completion = await sit(foeId, false);
+    if (nightId !== mine || !completion) return;
+    if (completion.action === 'menu') return;
     played += 1;
-    if (result.outcome === 'win') won += 1;
+    if (completion.result.outcome === 'win') won += 1;
   }
   save({ nights: settings.nights + 1, dawns: settings.dawns + (won === RULES.nightDuels ? 1 : 0) });
   if (won === RULES.nightDuels) markMission('night-sweep');
   show('night-end', screens.nightOver(won));
+}
+
+async function quickDuel(foeId: FoeId) {
+  let completion = await sit(foeId, true);
+  while (completion?.action === 'quick-rematch') completion = await sit(foeId, true);
+  if (stage.querySelector('.match') || stage.querySelector('.waiting')) menu();
 }
 
 function found(id: string, text: string) {
@@ -203,15 +222,15 @@ function found(id: string, text: string) {
 let hatTaps = 0;
 
 function refreshDeck() {
-  show('deck', screens.deck(deckFilter, deckQuery));
+  show('deck', screens.deck(deckFilter, deckQuery, deckDraft));
 }
 
 const ACTIONS: Record<string, () => void> = {
   play: () => void night(),
   quick: () => { cancelNightPick(); show('quick', screens.quickPick()); },
   again: () => void night(),
-  rematch: () => { closeOverlay?.(); void sit(lastFoe, lastQuick); },
-  tonight: () => { closeOverlay?.(); void night(); },
+  'quick-rematch': () => closeOverlay?.('quick-rematch'),
+  'continue-night': () => closeOverlay?.('continue-night'),
   book: () => show('book', screens.book()),
   packs: () => {
     if (settings.pendingPack && !packFlipped.length) {
@@ -221,14 +240,14 @@ const ACTIONS: Record<string, () => void> = {
     show('packs', screens.packs({ cracks: packCracks, flipped: packFlipped }));
   },
   shop: () => show('shop', screens.shop()),
-  deck: () => refreshDeck(),
+  deck: () => { deckDraft = settings.deck.slice(); refreshDeck(); },
   settings: () => show('settings', screens.options()),
-  menu: () => { closeOverlay?.(); menu(); },
+  menu: () => { closeOverlay?.('menu'); menu(); },
   rules: () => void overlay(screens.rules('Got it')),
   leave: () => void overlay(screens.leaving()),
   close: () => closeOverlay?.(),
   fullscreen: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => sound('closed')),
-  'save-deck': () => { if (!deckError()) save(); refreshDeck(); },
+  'save-deck': () => { if (!deckError(deckDraft)) { save({ deck: deckDraft.slice() }); menu(); } },
   'open-pack': () => {
     const cards = openPack(Date.now() % 100000);
     if (!cards) { sound('closed'); return; }
@@ -241,7 +260,7 @@ const ACTIONS: Record<string, () => void> = {
     sound(packCracks === 3 ? 'caught' : 'place');
     show('packs', screens.packs({ cracks: packCracks, flipped: packFlipped }));
   },
-  'finish-pack': () => { finishPack(); packCracks = 0; packFlipped = []; show('packs', screens.packs()); },
+  'finish-pack': () => { if (!settings.pendingPack?.every((_, i) => packFlipped[i])) return; finishPack(); packCracks = 0; packFlipped = []; show('packs', screens.packs()); },
 };
 
 stage.addEventListener('click', e => {
@@ -253,9 +272,7 @@ stage.addEventListener('click', e => {
   }
   const seat = hit.closest<HTMLElement>('[data-seat]');
   if (seat?.dataset.seat && stage.querySelector('.quick')) {
-    void sit(seat.dataset.seat as FoeId, true).then(() => {
-      if (stage.querySelector('.match') || stage.querySelector('.waiting')) menu();
-    });
+    void quickDuel(seat.dataset.seat as FoeId);
     return;
   }
   const filter = hit.closest<HTMLElement>('[data-filter]');
@@ -263,22 +280,23 @@ stage.addEventListener('click', e => {
   const add = hit.closest<HTMLElement>('[data-add]');
   if (add?.dataset.add) {
     const id = add.dataset.add as CardId;
-    const used = settings.deck.filter(card => card === id).length;
-    if (settings.deck.length < RULES.deckSize && used < RULES.maxCopies && used < (settings.collection[id] ?? 0)) settings.deck.push(id);
+    const used = deckDraft.filter(card => card === id).length;
+    if (deckDraft.length < RULES.deckSize && used < RULES.maxCopies && used < (settings.collection[id] ?? 0)) deckDraft.push(id);
     refreshDeck();
     return;
   }
   const remove = hit.closest<HTMLElement>('[data-remove]');
   if (remove?.dataset.remove) {
     const id = remove.dataset.remove as CardId;
-    const at = settings.deck.lastIndexOf(id);
-    if (at >= 0) settings.deck.splice(at, 1);
+    const at = deckDraft.lastIndexOf(id);
+    if (at >= 0) deckDraft.splice(at, 1);
     refreshDeck();
     return;
   }
   const flip = hit.closest<HTMLElement>('[data-flip]');
   if (flip?.dataset.flip) {
     const i = Number(flip.dataset.flip);
+    if (!settings.pendingPack || i < 0 || i >= settings.pendingPack.length || packFlipped[i]) return;
     packFlipped[i] = true;
     sound('draw');
     show('packs', screens.packs({ cracks: packCracks, flipped: packFlipped }));

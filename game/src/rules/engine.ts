@@ -107,6 +107,7 @@ function nextAnomaly(state: MatchState) {
   if (!state.anomalyDeck.length) {
     const rand0 = rngFrom(state.seed + state.round * 17);
     state.anomalyDeck = shuffle(ANOMALIES.map(a => a.id), rand0);
+    if (state.anomalyDeck[0] === state.anomaly) state.anomalyDeck.push(state.anomalyDeck.shift()!);
   }
   state.anomaly = state.anomalyDeck.shift()!;
   state.anomalyUsed.push(state.anomaly);
@@ -163,9 +164,8 @@ export function aimsFor(state: MatchState, side: Side, need: Need, selfCol: numb
   }
   if (need === 'enemy-zone') {
     if (selfCol === null) return [];
-    const zone = isLit(state.candle, selfCol);
     return theirs.filter(foe => {
-      if (isLit(state.candle, foe.col) !== zone) return false;
+      if (foe.col === selfCol || ![2, 3, 4].some(candle => isLit(candle, selfCol) === isLit(candle, foe.col))) return false;
       return canLand(state, side, foe.col, undefined) && canLand(state, other(side), selfCol, foe.uid);
     }).map(c => ({ uid: c.uid }));
   }
@@ -185,7 +185,7 @@ export function aimsFor(state: MatchState, side: Side, need: Need, selfCol: numb
     if (selfCol === null) return [];
     return ([-1, 1] as const).filter(dir => {
       const col = selfCol + dir;
-      return canLand(state, side, col) && isLit(state.candle, col);
+      return canLand(state, side, col) && [2, 3, 4].some(candle => isLit(candle, col));
     }).map(dir => ({ dir }));
   }
   if (need === 'ally-shift') {
@@ -201,7 +201,7 @@ export function aimsFor(state: MatchState, side: Side, need: Need, selfCol: numb
   if (need === 'seal') return state.seals.filter(s => s.until >= state.round).map(s => ({ col: s.col, uid: s.owner }));
   if (need === 'own-creature') return mine.map(c => ({ uid: c.uid }));
   if (need === 'shadow-cell') {
-    return [0, 1, 2, 3, 4].filter(col => col !== selfCol && canLand(state, side, col) && !isLit(state.candle, col)).map(col => ({ col }));
+    return [0, 1, 2, 3, 4].filter(col => col !== selfCol && canLand(state, side, col) && [2, 3, 4].some(candle => !isLit(candle, col))).map(col => ({ col }));
   }
   if (need === 'own-swap') {
     return mine.filter(c => c.col !== selfCol && !blocked(c, state.round, true)).map(c => ({ uid: c.uid }));
@@ -220,6 +220,24 @@ export function aimAllowed(options: Aim[], aim: Aim, need: Need) {
   return options.some(o => aimKey(o) === aimKey(aim) || (need === 'look' && o.keep === aim.keep) || (need === 'seal' && o.col === aim.col && o.uid === aim.uid));
 }
 
+/** Shared placement rule for the engine, bots, and clickable board. */
+export function placementError(state: MatchState, side: Side, id: CardId, col: number, replaceUid: number | null): string | null {
+  if (!Number.isInteger(col) || col < 0 || col >= RULES.columns) return 'That column is not on the table.';
+  if (CARDS[id].kind === 'action') return null;
+  const occupant = creatureAt(state, side, col);
+  if (rowFull(state, side)) {
+    if (!occupant || replaceUid !== occupant.uid) return 'Your row is full. Replace one of your creatures.';
+  } else if (occupant) return 'That cell is taken.';
+  else if (sealed(state, side, col)) return 'That cell is sealed.';
+  return null;
+}
+
+/** All possible shared candle positions without looking at the rival hand. */
+export function candleOutcomes(state: MatchState, move: Move): { move: Move; candle: number }[] {
+  return ([-1, 0, 1] as Move[]).filter(m => moveLegal(state.candle, m))
+    .map(m => ({ move: m, candle: clampCandle(state.candle + move + m) }));
+}
+
 export function planError(state: MatchState, side: Side, plan: Plan): string | null {
   if (state.phase !== 'plan') return 'The round is already closed.';
   if (!moveLegal(state.candle, plan.move)) return 'The candle cannot move that way.';
@@ -227,16 +245,9 @@ export function planError(state: MatchState, side: Side, plan: Plan): string | n
   if (plan.uid === null || plan.col === null) return 'Choose a card and a column.';
   const held = state.hands[side].find(c => c.uid === plan.uid);
   if (!held) return 'That card is not in your hand.';
-  if (plan.col < 0 || plan.col >= RULES.columns) return 'That column is not on the table.';
-  const def = CARDS[held.id];
-  if (def.kind === 'creature') {
-    const occupant = creatureAt(state, side, plan.col);
-    if (rowFull(state, side)) {
-      if (!occupant || plan.replaceUid !== occupant.uid) return 'Your row is full. Replace one of your creatures.';
-    } else if (occupant) return 'That cell is taken.';
-    else if (sealed(state, side, plan.col)) return 'That cell is sealed.';
-  }
-  const selfCol = def.kind === 'creature' ? plan.col : plan.col;
+  const error = placementError(state, side, held.id, plan.col, plan.replaceUid);
+  if (error) return error;
+  const selfCol = plan.col;
   for (const face of ['light', 'shadow'] as const) {
     const need = needOf(held.id, face);
     const options = aimsFor(state, side, need, selfCol);

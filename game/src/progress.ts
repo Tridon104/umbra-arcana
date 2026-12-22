@@ -14,8 +14,11 @@ export const MISSIONS = [
   { id: 'edges', name: 'Both Ends', text: 'Take a star on Edge Lords.', goal: 1, reward: '2 Star Dust' },
   { id: 'company', name: 'Odd Company', text: 'Take a star on Strange Company.', goal: 1, reward: '2 Star Dust' },
   { id: 'pair', name: 'Two in the Glow', text: 'Take a star on Perfect Pair.', goal: 1, reward: '2 Star Dust' },
+  { id: 'threshold', name: 'Between Worlds', text: 'Take a star on The Threshold.', goal: 1, reward: '2 Star Dust' },
+  { id: 'orbit', name: 'Mirror Keeper', text: 'Take a star on Twin Orbit.', goal: 1, reward: '2 Star Dust' },
+  { id: 'chain', name: 'Connect the Stars', text: 'Take a star on The Constellation.', goal: 1, reward: '2 Star Dust' },
   { id: 'lights-out', name: 'Lights Out', text: 'Win a duel without moving the candle yourself.', goal: 1, reward: 'A pack' },
-  { id: 'cheese', name: 'Cheese Addiction', text: 'Take a star with three Cheddar Fiends on your side.', goal: 1, reward: 'A notebook page' },
+  { id: 'cheese', name: 'Cheese Council', text: 'Take a star with three Cheddar Fiends on your side.', goal: 1, reward: 'A notebook page' },
   { id: 'last-drop', name: 'The Last Drop', text: 'Win on the round the candle reaches zero.', goal: 1, reward: 'The title Last Drop' },
   { id: 'wrong-place', name: 'Wrong Place, Right Time', text: 'Take a star with a creature a rival pushed from light into shadow.', goal: 1, reward: 'A notebook page' },
   { id: 'friendly-fire', name: 'Friendly Fire', text: 'Take a star after Vial of Doom removes one of your creatures.', goal: 1, reward: '3 Star Dust' },
@@ -32,6 +35,7 @@ export const MISSIONS = [
   { id: 'night-sweep', name: 'Three Tables', text: 'Win all three duels of a night.', goal: 1, reward: '4 Star Dust' },
   { id: 'watching', name: "Something's Watching", text: 'Find the quiet thing on the observatory roof.', goal: 1, reward: 'Hidden until found' },
   { id: 'bog-cheese', name: 'Wrong Blink', text: 'See Bog Eye sit beside Cheddar Fiend, both in shadow.', goal: 1, reward: 'A notebook page' },
+  { id: 'counterflame', name: 'The Candle Refuses', text: 'Take a star when your candle move is cancelled by an opposite move.', goal: 1, reward: 'A secret notebook page' },
   { id: 'girl-goggles', name: 'Look Up', text: 'Ask the girl on the roof what she is watching.', goal: 1, reward: 'A secret' },
   { id: 'empty-shelf', name: 'The Closed Shop', text: 'Knock on the shop counter until someone answers.', goal: 1, reward: 'A secret' },
 ] as const;
@@ -76,9 +80,10 @@ export function claimMission(id: MissionId) {
   current.claimed = true;
   settings.missions[id] = current;
   if (id === 'friendly-fire') settings.dust += RULES.dustMission;
-  else if (id === 'first-win' || id === 'lights-out' || id === 'five-packs' || id === 'beat-smoke') settings.freePack = true;
+  else if (id === 'first-win' || id === 'lights-out' || id === 'five-packs' || id === 'beat-smoke') settings.freePacks += 1;
+  else if (id === 'last-drop') settings.secrets = [...new Set([...settings.secrets, id])];
   else if (id === 'full-shelf' || id === 'night-sweep') settings.dust += 4;
-  else if (id === 'watching' || id === 'girl-goggles' || id === 'empty-shelf' || id === 'bog-cheese' || id === 'cheese' || id === 'wrong-place' || id === 'invert' || id === 'two-faces') {
+  else if (id === 'watching' || id === 'girl-goggles' || id === 'empty-shelf' || id === 'bog-cheese' || id === 'counterflame' || id === 'cheese' || id === 'wrong-place' || id === 'invert' || id === 'two-faces') {
     settings.secrets = [...new Set([...settings.secrets, id])];
   } else settings.dust += 2;
   if (id === 'watching') settings.secrets = [...new Set([...settings.secrets, 'watching'])];
@@ -99,78 +104,71 @@ export function deckError(deck: CardId[] = settings.deck) {
   const counts = new Map<CardId, number>();
   for (const id of deck) counts.set(id, (counts.get(id) ?? 0) + 1);
   for (const [id, n] of counts) {
+    if (!CARD_IDS.includes(id)) return 'The deck contains an unknown card.';
     if (n > RULES.maxCopies) return `${CARDS[id].name} is over the copy limit.`;
     if (n > owned(id)) return `You do not own ${n} copies of ${CARDS[id].name}.`;
   }
   return null;
 }
 
-function pool(rarity: Rarity, freshOnly: boolean) {
-  return CARD_IDS.filter(id => {
-    if (CARDS[id].rarity !== rarity) return false;
-    if (owned(id) >= RULES.maxCopies) return false;
-    if (freshOnly && owned(id) > 0) return false;
-    return true;
-  });
+const RARITIES: Rarity[] = ['common', 'unusual', 'arcane'];
+const pool = (rarity: Rarity) => CARD_IDS.filter(id => CARDS[id].rarity === rarity && owned(id) < RULES.maxCopies);
+
+function normalizedOdds(table: Partial<Record<Rarity, number>>, allowed: Rarity[]) {
+  const total = allowed.reduce((sum, rarity) => sum + (table[rarity] ?? 0), 0);
+  return Object.fromEntries(RARITIES.map(r => [r, allowed.includes(r) && total ? (table[r] ?? 0) / total : 0])) as Record<Rarity, number>;
 }
 
-function roll(rand: () => number, table: Record<string, number>, allowed: Rarity[]) {
-  const entries = allowed.map(r => [r, table[r] ?? 0] as const).filter(([, w]) => w > 0);
-  const total = entries.reduce((n, [, w]) => n + w, 0);
-  if (!total) return allowed[0];
-  let n = rand() * total;
-  for (const [rarity, weight] of entries) {
-    n -= weight;
-    if (n <= 0) return rarity;
-  }
-  return entries[entries.length - 1][0];
+export function remainingCopies() {
+  return CARD_IDS.reduce((sum, id) => sum + Math.max(0, RULES.maxCopies - owned(id)), 0);
 }
 
-function drawCard(rand: () => number, rarity: Rarity, freshOnly: boolean): CardId | null {
-  const order: Rarity[] = [rarity, 'unusual', 'common', 'arcane'];
-  for (const step of order) {
-    const list = pool(step, freshOnly);
-    if (list.length) return list[Math.floor(rand() * list.length)];
-  }
-  for (const step of order) {
-    const list = pool(step, false);
-    if (list.length) return list[Math.floor(rand() * list.length)];
-  }
-  return null;
-}
-
-/** Effective odds after copy limits, for the table shown before opening. */
+/** Odds for the next eligible slot; recalculated after every awarded card. */
 export function packOdds() {
-  const available = (rarity: Rarity) => pool(rarity, false).length > 0;
-  const open = { ...ODDS.open };
-  const guaranteed = { ...ODDS.guaranteed };
-  return { open, guaranteed, available: { common: available('common'), unusual: available('unusual'), arcane: available('arcane') } };
+  const available = RARITIES.filter(r => pool(r).length);
+  const guaranteed = available.filter(r => r !== 'common');
+  return {
+    open: normalizedOdds(ODDS.open, available),
+    guaranteed: normalizedOdds(guaranteed.length ? ODDS.guaranteed : ODDS.open, guaranteed.length ? guaranteed : available),
+    rareAvailable: guaranteed.length > 0,
+    remaining: remainingCopies(),
+  };
 }
 
-export interface PackPull {
-  id: CardId | null;
-  dust: number;
-  fresh: boolean;
+function roll(rand: () => number, odds: Record<Rarity, number>): Rarity | null {
+  let n = rand();
+  let last: Rarity | null = null;
+  for (const rarity of RARITIES) {
+    if (odds[rarity] <= 0) continue;
+    last = rarity;
+    n -= odds[rarity];
+    if (n < 0) return rarity;
+  }
+  return last;
 }
 
 export function openPack(seed: number) {
+  // A refresh or a second click cannot buy another pack until the reveal is complete.
   if (settings.pendingPack) return settings.pendingPack;
-  if (!settings.freePack && settings.dust < RULES.packCost) return null;
-  if (settings.freePack) settings.freePack = false;
+  if (!remainingCopies() || (!settings.freePacks && settings.dust < RULES.packCost)) return null;
+  if (settings.freePacks > 0) settings.freePacks -= 1;
   else settings.dust -= RULES.packCost;
   const rand = rngFrom(seed);
   const cards: CardId[] = [];
-  const fresh = CARD_IDS.some(id => owned(id) === 0);
-  const guaranteed = roll(rand, ODDS.guaranteed, (['unusual', 'arcane'] as Rarity[]).filter(r => pool(r, false).length));
-  const first = drawCard(rand, guaranteed, fresh);
-  if (first) cards.push(first);
-  for (let i = cards.length; i < RULES.packSize; i++) {
-    const rarity = roll(rand, ODDS.open, (['common', 'unusual', 'arcane'] as Rarity[]).filter(r => pool(r, false).length));
-    const card = drawCard(rand, rarity, false);
-    if (card) cards.push(card);
+  for (let i = 0; i < RULES.packSize; i++) {
+    const odds = packOdds();
+    const rarity = roll(rand, i === 0 ? odds.guaranteed : odds.open);
+    if (!rarity) break;
+    const available = pool(rarity);
+    // Prefer a new card within the guaranteed rarity. Never bypass the copy cap.
+    const unseen = available.filter(id => owned(id) === 0);
+    const candidates = i === 0 && unseen.length ? unseen : available;
+    const card = candidates[Math.floor(rand() * candidates.length)];
+    cards.push(card);
+    settings.collection[card] = owned(card) + 1;
   }
-  if (!cards.length) settings.dust += RULES.duplicateDust * RULES.packSize;
-  for (const id of cards) settings.collection[id] = owned(id) + 1;
+  settings.pendingPackDust = RULES.duplicateDust * (RULES.packSize - cards.length);
+  settings.dust += settings.pendingPackDust;
   settings.pendingPack = cards;
   settings.packsOpened += 1;
   bumpMission('open-pack');
@@ -182,6 +180,7 @@ export function openPack(seed: number) {
 
 export function finishPack() {
   settings.pendingPack = null;
+  settings.pendingPackDust = 0;
   save();
 }
 

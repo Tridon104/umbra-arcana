@@ -55,10 +55,10 @@ export const CARD_IDS = Object.keys(CARDS) as CardId[];
 
 export const RARITY_PIPS: Record<Rarity, number> = { common: 1, unusual: 2, arcane: 3 };
 
-/** A legal starter: every card appears, no card more than twice except the commons that fill the last slots. */
+/** A legal starter with multiple viable strategies; Arcane cards are discoveries. */
 export const STARTER: CardId[] = [
   'bogeye', 'bogeye', 'imp', 'imp', 'cheddar', 'cheddar', 'vial', 'toad',
-  'jelly', 'diver', 'smoke', 'moth', 'crow', 'sleepwalker', 'clock',
+  'jelly', 'diver', 'cheddar', 'moth', 'crow', 'sleepwalker', 'moth',
 ];
 
 export function needOf(id: CardId, face: Face): Need {
