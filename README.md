@@ -1,24 +1,28 @@
 # Umbra Arcana
 
-Gioco di carte dallo stile cupo e magico: illustrazione cartoon disegnata a mano, texture granulosa, contorni spessi a inchiostro. Questa cartella contiene per ora la fase di concept design.
+Gioco di carte dallo stile cupo e magico. Questa cartella contiene per ora la fase di concept design.
 
-## Direzione artistica
+## Direzione artistica: serigrafia occulta
 
-- **Palette:** viola profondo, blu notte, verde acqua, verde veleno, con accenti caldi arancio fiamma e oro.
-- **Mascotte / boss:** un folletto viola con una fiamma in testa.
-- **UI:** pulsanti grossi e arrotondati con contorno spesso e ombra, nello spirito di Balatro.
-- **Elementi delle carte:** Ombra, Fuoco, Veleno, Luna. Rarità: comune (grigio), rara (blu), epica (viola), leggendaria (oro olografico).
+- **Tre inchiostri, nient'altro:** blu notte, carta avorio, rosso vermiglio. Niente oro, bagliori, sfumature o particelle luminose.
+- **Texture di stampa:** retino a punti, leggero fuori registro, grana della carta.
+- **Illustrazione:** silhouette piatte e simboliche (il corvo, la falena, il Silente, la luna rossa, la mano con l'occhio).
+- **Tipografia:** serif editoriale, maiuscoletto per menu ed etichette; i menu sono testuali, senza pulsanti-box.
+- **Il "magico"** si esprime con gesti fisici di stampa e carta: timbri a inchiostro, sigilli di ceralacca, carta che si strappa, figure che si sgretolano in retino.
+- **Carte:** formato tarocco, doppia cornice sottile, costo in un cerchio rosso, attacco (pugnale) e vita (cuore) negli angoli, nastro rosso per le rare. Dorso blu con occhio e losanga rossa.
 
 ## Schermate concept (`concept/`)
 
 | File | Schermata |
 | --- | --- |
-| `01-menu-principale.jpg` | Menu principale: Gioca, Apri pacchetti, Il mio mazzo, Negozio, Opzioni, profilo e missione giornaliera |
-| `02-ricerca-partita.jpg` | Caricamento / ricerca avversario con versus e consigli |
+| `01-menu-principale.jpg` | Menu principale: Gioca, Pacchetti, Mazzo, Negozio, Opzioni |
+| `02-ricerca-partita.jpg` | Caricamento / ricerca avversario |
 | `03-partita.jpg` | Partita: campo a due file, mana, punti vita, mano, Fine turno |
-| `04-apertura-pacchetti.jpg` | Apertura pacchetti con rivelazione della leggendaria |
+| `04-apertura-pacchetti.jpg` | Apertura pacchetto con busta e sigillo di ceralacca |
 | `05-mazzo.jpg` | Collezione e costruzione del mazzo |
-| `06-vittoria.jpg` | Schermata di vittoria con ricompense e rango |
+| `06-vittoria.jpg` | Vittoria con ricompense e timbro di rango |
 | `07-design-carte.jpg` | Foglio di design delle carte e dorso |
 
-Le immagini sono concept generati: alcuni testi piccoli (per esempio i nomi delle carte nella schermata del mazzo) sono segnaposto e vanno ridefiniti in fase di UI finale.
+`concept/archivio/` contiene la prima versione scartata (`v1/`) e le tre direzioni proposte (`direzioni/`).
+
+Le immagini sono concept generati: alcuni dettagli (numeri di costo e statistiche delle carte) non sono ancora coerenti tra una schermata e l'altra e vanno fissati in fase di UI finale.
