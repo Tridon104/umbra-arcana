@@ -7,8 +7,8 @@ export const other = (s: Side): Side => (s === 0 ? 1 : 0);
 
 export const RULES = { wax: 30, sidesDark: 18, health: 25, matches: 3, hand: 4, darkCost: 2, blow: 6 };
 
-/** `claim` is null for a face-up card. A face-down card fights as whatever its owner says it is. */
-export interface Unit { uid: number; real: CardId; claim: CardId | null; hp: number }
+/** `claim` is null for a face-up card. A face-down card fights as whatever its owner says it is. A set card waits face down and flips when that lane is hit. */
+export interface Unit { uid: number; real: CardId; claim: CardId | null; hp: number; set: boolean }
 export interface Held { uid: number; id: CardId }
 export interface Pending { side: Side; lane: number; card: Held; claim: CardId; unit: Unit | null }
 
@@ -38,6 +38,10 @@ export interface State {
 export type Event =
   | { t: 'draw'; side: Side; uid: number }
   | { t: 'place'; side: Side; lane: number; uid: number }
+  | { t: 'set'; side: Side; lane: number; uid: number }
+  | { t: 'flip'; side: Side; lane: number; uid: number; real: CardId }
+  | { t: 'effect'; side: Side; uid: number; text: string }
+  | { t: 'heal'; side: Side; amount: number }
   | { t: 'declare'; side: Side; lane: number; uid: number; claim: CardId }
   | { t: 'spell'; side: Side; lane: number; uid: number; target: number | null; damage: number }
   | { t: 'hit'; side: Side; lane: number; uid: number; target: number | null; damage: number }
@@ -88,6 +92,11 @@ export function canPlaceIn(s: State, side: Side, lane: number, as: CardId) {
   return canPlay(s, side) && (!!CARDS[as].spell || !s.lanes[side][lane]);
 }
 
+/** A lit lane can hold a card face down. It does nothing until the other side hits that lane. */
+export function canSet(s: State, side: Side, lane: number) {
+  return canPlay(s, side) && laneLit(s, lane) && !s.lanes[side][lane];
+}
+
 /** Blow on the candle: it loses wax, and the dark comes early for both of you. */
 export function canBlow(s: State, side: Side) {
   return !s.over && !s.pending && s.turn === side && s.blows[side] > 0 && s.wax > 0;
@@ -124,6 +133,7 @@ function checkDeath(s: State, out: Event[]) {
 
 function strike(s: State, by: Side, lane: number, damage: number, out: Event[], make: (target: number | null) => Event) {
   const foe = other(by);
+  flipSet(s, foe, lane, out);
   const target = s.lanes[foe][lane];
   out.push(make(target?.uid ?? null));
   if (!target) { s.health[foe] -= damage; return; }
@@ -148,7 +158,7 @@ export function play(s: State, side: Side, uid: number, lane: number, claim: Car
   const as = lit ? held?.id : claim;
   if (!held || !as || !canPlaceIn(s, side, lane, as)) throw new Error('illegal play');
   s.hands[side].splice(i, 1);
-  const unit: Unit | null = CARDS[as].spell ? null : { uid, real: held.id, claim: lit ? null : as, hp: CARDS[as].hp };
+  const unit: Unit | null = CARDS[as].spell ? null : { uid, real: held.id, claim: lit ? null : as, hp: CARDS[as].hp, set: false };
   if (unit) s.lanes[side][lane] = unit;
   if (lit) {
     s.known[side].push(held.id);
@@ -160,7 +170,67 @@ export function play(s: State, side: Side, uid: number, lane: number, claim: Car
   s.burned[side] += cost;
   burn(s, cost, out);
   if (lit && !unit) castSpell(s, side, lane, uid, out);
+  else if (lit && unit) land(s, side, lane, unit, out);
   return out;
+}
+
+/** Put a card face down in the light. It waits, and flips when the other side hits this lane. */
+export function setCard(s: State, side: Side, uid: number, lane: number): Event[] {
+  const out: Event[] = [];
+  const i = s.hands[side].findIndex(c => c.uid === uid);
+  const held = s.hands[side][i];
+  if (!held || !canSet(s, side, lane)) throw new Error('illegal set');
+  s.hands[side].splice(i, 1);
+  const unit: Unit = { uid, real: held.id, claim: null, hp: CARDS[held.id].hp, set: true };
+  s.lanes[side][lane] = unit;
+  out.push({ t: 'set', side, lane, uid });
+  const cost = CARDS[held.id].cost;
+  s.burned[side] += cost;
+  burn(s, cost, out);
+  return out;
+}
+
+function draw(s: State, side: Side, out: Event[]) {
+  const card = s.decks[side].shift();
+  if (!card) return;
+  s.hands[side].push(card);
+  out.push({ t: 'draw', side, uid: card.uid });
+}
+
+function hurtAhead(s: State, side: Side, lane: number, uid: number, damage: number, out: Event[]) {
+  const foe = other(side);
+  flipSet(s, foe, lane, out);
+  const target = s.lanes[foe][lane];
+  if (!target) { s.health[foe] -= damage; out.push({ t: 'hit', side, lane, uid, target: null, damage }); }
+  else { target.hp -= damage; out.push({ t: 'hit', side, lane, uid, target: target.uid, damage }); }
+  sweepDead(s, out);
+  checkDeath(s, out);
+}
+
+/** What a card does the moment it is face up. */
+function land(s: State, side: Side, lane: number, unit: Unit, out: Event[]) {
+  const id = unit.real;
+  out.push({ t: 'effect', side, uid: unit.uid, text: CARDS[id].rule });
+  if (id === 'bogeye') draw(s, side, out);
+  else if (id === 'imp') hurtAhead(s, side, lane, unit.uid, 1, out);
+  else if (id === 'toad') hurtAhead(s, side, lane, unit.uid, 2, out);
+  else if (id === 'cheddar') { s.health[side] += 2; out.push({ t: 'heal', side, amount: 2 }); }
+  else if (id === 'diver') unit.hp += 2;
+  else if (id === 'smoke') burn(s, 3, out);
+}
+
+function flipSet(s: State, side: Side, lane: number, out: Event[]) {
+  const unit = s.lanes[side][lane];
+  if (!unit?.set) return;
+  unit.set = false;
+  s.known[side].push(unit.real);
+  out.push({ t: 'flip', side, lane, uid: unit.uid, real: unit.real });
+  if (CARDS[unit.real].spell) {
+    s.lanes[side][lane] = null;
+    castSpell(s, side, lane, unit.uid, out);
+    return;
+  }
+  land(s, side, lane, unit, out);
 }
 
 function castSpell(s: State, side: Side, lane: number, uid: number, out: Event[]) {
@@ -215,9 +285,19 @@ export function call(s: State, by: Side, lane: number): Event[] {
 
 function attack(s: State, side: Side, out: Event[]) {
   s.lanes[side].forEach((u, lane) => {
-    if (!u) return;
+    if (!u || u.set) return;
     const damage = CARDS[shown(u)].atk;
+    if (!s.lanes[side][lane] || s.over) return;
     strike(s, side, lane, damage, out, target => ({ t: 'hit', side, lane, uid: u.uid, target, damage }));
+    if (u.real === 'jelly' && !u.claim) {
+      for (const sideLane of [lane - 1, lane + 1]) {
+        if (sideLane < 0 || sideLane > 2) continue;
+        const splash = s.lanes[other(side)][sideLane];
+        if (!splash) continue;
+        splash.hp -= 1;
+        out.push({ t: 'hit', side, lane: sideLane, uid: u.uid, target: splash.uid, damage: 1 });
+      }
+    }
   });
 }
 
@@ -249,6 +329,8 @@ export function endTurn(s: State): Event[] {
 /** Every card turns over, liars burn, and what is left attacks once at the same moment. */
 function finale(s: State, out: Event[]): Event[] {
   out.push({ t: 'finale' });
+  for (const side of [0, 1] as Side[]) s.lanes[side].forEach((u, lane) => { if (u?.set) flipSet(s, side, lane, out); });
+  sweepDead(s, out);
   for (const side of [0, 1] as Side[]) s.lanes[side].forEach((u, lane) => {
     if (!u?.claim) return;
     s.known[side].push(u.real);

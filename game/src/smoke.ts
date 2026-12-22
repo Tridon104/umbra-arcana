@@ -1,5 +1,5 @@
 import { CARDS, CARD_IDS, SPELL_DAMAGE, type CardId } from './cards.ts';
-import { RULES, canPlaceIn, costIn, laneLit, other, shown, type Held, type Random, type Side, type State } from './game.ts';
+import { RULES, canPlaceIn, canSet, costIn, laneLit, other, shown, type Held, type Random, type Side, type State } from './game.ts';
 
 /** How a computer player behaves. Mister Smoke uses the default; the simulator plays the others against him. */
 export interface Temper { lies: number; doubts: number; noise: number; prior: number; fear: number }
@@ -49,7 +49,7 @@ function worth(s: State, side: Side, lane: number, id: CardId, honest: boolean) 
   return v;
 }
 
-export interface Plan { uid: number; lane: number; claim: CardId | null }
+export interface Plan { uid: number; lane: number; claim: CardId | null; set?: boolean }
 
 export function plan(s: State, side: Side, t: Temper, rnd: Random): Plan | null {
   let best: Plan | null = null;
@@ -72,6 +72,12 @@ export function plan(s: State, side: Side, t: Temper, rnd: Random): Plan | null 
   for (const held of s.hands[side]) for (let lane = 0; lane < 3; lane++) {
     if (laneLit(s, lane)) consider(held, lane, null);
     else for (const id of CARD_IDS) consider(held, lane, id);
+    // A set card is worth it when something across the lane is about to hit.
+    if (canSet(s, side, lane) && s.lanes[other(side)][lane]) {
+      let v = 3.2 + CARDS[held.id].atk * 0.4 - CARDS[held.id].cost * 0.7;
+      v += (rnd() - 0.5) * 2 * t.noise;
+      if (v > top) { top = v; best = { uid: held.uid, lane, claim: null, set: true }; }
+    }
   }
   return best;
 }

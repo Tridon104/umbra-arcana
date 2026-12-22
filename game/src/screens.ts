@@ -35,14 +35,11 @@ export const rules = (button: string) => `
   <div class="over-all rules" role="dialog" aria-label="How to play">
     <h1>One candle, two liars</h1>
     <ol>
-      ${rule('<img src="art/candle.webp" alt="" style="height:178px"><img src="art/hat-flame.webp" alt="" class="tip">', 'You share the light', `Every card burns wax equal to its cost. On your turn, keep playing until you have burned more than he has.`)}
-      ${rule(unitHTML('toad', 4, 150), 'Cards hit straight ahead', `When you end your turn, each of your cards hits the one in front of it. Nobody there? It hits the player instead. You both start with ${RULES.health} health.`)}
-      ${rule(backHTML(150, { id: 'diver', hp: 7 }), 'In the dark, you can lie', `At ${RULES.sidesDark} wax the side lanes go dark. At 0 they all do. Cards there go face down and fight as whatever you say they are, for ${RULES.darkCost} wax each.`)}
-      ${rule('<img src="art/matchstick.webp" alt="" style="height:178px;rotate:14deg">', 'Three matches each', 'Strike one at a card you don\'t believe. If it was a lie, the card burns. If it was true, it hits you.')}
-      ${rule('<img src="art/hat-flame.webp" alt="" style="height:150px">', 'Watch for the tell', 'Everyone at the table has one: a shaking flame, a darting eye, flaring hair. It usually means a lie. Not always.')}
-      ${rule('<div class="blow-pic">Blow</div>', 'One breath each', `Once a match, you may blow on the candle. It loses ${RULES.blow} wax, and the dark comes early for both of you.`)}
-      ${rule(`<div class="pair">${unitHTML('cheddar', 3, 98)}${unitHTML('bogeye', 2, 98)}</div>`, 'When it goes out', 'One last turn each. Then every card turns over, liars burn, the rest hit once more, and most health wins.')}
-      ${rule('<div class="lives"><i></i><i></i><i></i></div>', 'Five tables a night', 'The candle gets shorter every table. Lose three tables and the night is over. Win, and you take back a star.')}
+      ${rule(unitHTML('toad', 4, 150), 'Get his health to 0', `Pick a card. It says what it does. Drop it on a lane. End your turn and each of your cards hits straight ahead.`)}
+      ${rule(backHTML(150), 'Set a card face down', 'In the light, Set puts a card face down. It waits, and flips when he hits that lane. Then it does what it says.')}
+      ${rule('<img src="art/candle.webp" alt="" style="height:178px"><img src="art/hat-flame.webp" alt="" class="tip">', 'The candle is the clock', `Every card burns wax. Keep playing until you have burned more than he has. At ${RULES.sidesDark} the side lanes go dark, and a card there can lie.`)}
+      ${rule('<img src="art/matchstick.webp" alt="" style="height:178px;rotate:14deg">', 'Three matches each', 'Strike one at a card you do not believe. A lie burns. The truth hits you. Once a match you may blow the candle down.')}
+      ${rule('<div class="lives"><i></i><i></i><i></i></div>', 'Five tables a night', 'The candle gets shorter every table. Lose three tables and the night is over. If the candle dies, more health wins.')}
     </ol>
     ${sign(button, 'orange', 'close', 'left:790px;top:962px;width:340px;height:92px', 54, -1)}
   </div>`;

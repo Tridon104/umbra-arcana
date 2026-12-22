@@ -77,13 +77,12 @@ h2 { font-weight: 900; line-height: 1; text-transform: uppercase; }
   border: calc(var(--w) * .012) solid var(--ink); border-radius: calc(var(--w) * .055); padding: calc(var(--w) * .035);
   box-shadow: calc(var(--w) * .02) calc(var(--w) * .035) 0 rgb(12 7 28 / .55); filter: url(#rough-fine);
 }
-.card .art { position: relative; height: calc(100% - var(--w) * .265); overflow: hidden; border-radius: calc(var(--w) * .025); }
+.card .art { position: relative; height: calc(100% - var(--w) * .4); overflow: hidden; border-radius: calc(var(--w) * .025); }
 .card .art img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
 .card .cost { position: absolute; left: calc(var(--w) * .075); top: calc(var(--w) * .03); font-weight: 900; font-size: calc(var(--w) * .25); line-height: 1; color: var(--cream); paint-order: stroke; -webkit-text-stroke: calc(var(--w) * .035) var(--ink); }
-.card .foot { position: relative; height: calc(var(--w) * .265); text-align: center; }
-.card .name { padding-top: calc(var(--w) * .055); font-weight: 900; font-size: calc(var(--w) * .115); line-height: 1; white-space: nowrap; text-transform: uppercase; }
-.card.spell .name { padding-top: calc(var(--w) * .012); }
-.card .rule { font-size: calc(var(--w) * .084); line-height: 1.05; margin-top: calc(var(--w) * .008); }
+.card .foot { position: relative; height: calc(var(--w) * .4); text-align: center; }
+.card .name { padding-top: calc(var(--w) * .03); font-weight: 900; font-size: calc(var(--w) * .1); line-height: 1; white-space: nowrap; text-transform: uppercase; }
+.card .rule { font-size: calc(var(--w) * .078); line-height: 1.05; margin-top: calc(var(--w) * .01); padding: 0 calc(var(--w) * .015); font-weight: 900; }
 .card .pips { display: flex; gap: calc(var(--w) * .02); justify-content: center; margin-top: calc(var(--w) * .025); }
 .card.spell .pips { margin-top: calc(var(--w) * .01); }
 .card .pips i { width: calc(var(--w) * .032); height: calc(var(--w) * .032); border-radius: 50%; background: var(--ink); }
@@ -166,6 +165,8 @@ h2 { font-weight: 900; line-height: 1; text-transform: uppercase; }
 .panel h2 { font-size: 54px; margin-bottom: 22px; }
 .panel p { font-size: 36px; margin-top: 14px; }
 .panel .hint { font-size: 30px; color: var(--dim); margin-top: 26px; line-height: 1.2; }
+.panel .goal { font-size: 28px; color: var(--yellow); margin-top: 10px; line-height: 1.15; }
+.panel .rule-now { font-size: 32px; margin-top: 12px; line-height: 1.15; }
 .panel .sign { display: block; }
 .tally { display: flex; gap: 44px; margin-top: 28px; }
 .tally span { font-size: 30px; color: var(--dim); }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS, DECK, type CardId } from '../src/cards.ts';
-import { RULES, believe, blow, canBlow, call, canCall, canPlay, endTurn, laneLit, newGame, play, type State } from '../src/game.ts';
+import { RULES, believe, blow, canBlow, call, canCall, canPlay, endTurn, laneLit, newGame, play, setCard, type State } from '../src/game.ts';
 import { MISTER_SMOKE, suspicion } from '../src/smoke.ts';
 import { playOut, rng } from './sim.ts';
 
@@ -102,6 +102,29 @@ describe('balance', () => {
     expect(rate({ fear: 0.4 })).toBeLessThan(0.45);
     expect(rate({ doubts: 0 })).toBeLessThan(0.45);
   }, 60000);
+});
+
+describe('cards and the face-down set', () => {
+  it('lets Bog Eye draw when it lands', () => {
+    const s = setUp(['bogeye'], []);
+    s.decks[0] = [{ uid: 9, id: 'imp' }];
+    play(s, 0, 100, 1, null);
+    expect(s.hands[0].map(c => c.id)).toEqual(['imp']);
+  });
+
+  it('keeps a set card from attacking until the lane is hit', () => {
+    const s = setUp(['cheddar'], ['imp']);
+    setCard(s, 0, 100, 1);
+    expect(s.lanes[0][1]).toMatchObject({ set: true, real: 'cheddar' });
+    endTurn(s);
+    expect(s.health[1]).toBe(RULES.health);
+    s.turn = 1;
+    play(s, 1, 200, 1, null);
+    expect(s.lanes[0][1]).toMatchObject({ set: false, real: 'cheddar' });
+    expect(s.health[0]).toBe(RULES.health + 2);
+    endTurn(s);
+    expect(s.lanes[0][1]).toBeNull();
+  });
 });
 
 describe('the blow', () => {

@@ -80,11 +80,6 @@ async function night() {
     const v = visit;
     await Promise.all([loadArt(), pause(1600)]);
     if (visit !== v) return;
-    if (!settings.knowsRules) {
-      await openRules('Deal');
-      if (visit !== v) return;
-      save({ knowsRules: true });
-    }
     const screen = show('match');
     const current = match = new Match(screen, () => scale, (settings.played + table) % 2 === 0 ? YOU : SMOKE, foe);
     const result = await current.run();

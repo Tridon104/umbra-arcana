@@ -25,7 +25,7 @@ export function cardHTML(id: CardId, w: number) {
   const c = CARDS[id];
   return `<div class="card${c.spell ? ' spell' : ''}" style="--w:${w}px">
     <div class="art">${art(id)}</div><div class="cost">${c.cost}</div>
-    <div class="foot"><div class="name">${c.name}</div>${c.spell ? `<div class="rule">${c.spell}</div>` : ''}<div class="pips">${'<i></i>'.repeat(c.rarity)}</div>${c.spell ? '' : stats(c.atk, c.hp, c.hp)}</div></div>`;
+    <div class="foot"><div class="name">${c.name}</div><div class="rule">${c.rule}</div><div class="pips">${'<i></i>'.repeat(c.rarity)}</div>${c.spell ? '' : stats(c.atk, c.hp, c.hp)}</div></div>`;
 }
 
 /** On the table a card is only its picture and its two numbers. */

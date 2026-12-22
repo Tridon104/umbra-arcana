@@ -1,4 +1,4 @@
-import { RULES, believe, call, canCall, endTurn, newGame, other, play, type Event, type Side } from '../src/game.ts';
+import { RULES, believe, call, canCall, endTurn, newGame, other, play, setCard, type Event, type Side } from '../src/game.ts';
 import { MISTER_SMOKE, doubts, plan, type Temper } from '../src/smoke.ts';
 
 export function rng(seed: number) {
@@ -25,7 +25,7 @@ export function playOut(seed: number, tempers: [Temper, Temper], first: Side) {
     for (let p = s.over ? null : plan(s, me, tempers[me], rnd); p && !s.over; p = plan(s, me, tempers[me], rnd)) {
       n.plays++;
       const real = s.hands[me].find(c => c.uid === p!.uid)!.id;
-      track(play(s, me, p.uid, p.lane, p.claim));
+      track(p.set ? setCard(s, me, p.uid, p.lane) : play(s, me, p.uid, p.lane, p.claim));
       if (!s.pending) continue;
       n.dark++;
       if (p.claim !== real) n.lies++;

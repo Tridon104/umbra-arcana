@@ -30,7 +30,7 @@ Le schermate 03, 08 e 09 sono nate prima del gioco: mostrano ancora il mana o nu
 
 ## Il gioco (`game/`)
 
-Una notte sono cinque tavoli: Cheddar Fiend, Ember Imp, Toad Hexer, Old Diver e Mister Smoke. La candela parte sempre più corta e ogni avversario ha un carattere diverso. Alla terza sconfitta la notte finisce. Ogni tavolo vinto riporta una stella. Una volta a partita si può soffiare sulla candela. Il Notebook tiene stelle, notti e i capitoli della storia. Buste e missioni non ci sono ancora.
+Una notte sono cinque tavoli: Cheddar Fiend, Ember Imp, Toad Hexer, Old Diver e Mister Smoke. La candela parte sempre più corta e ogni avversario ha un carattere diverso. Alla terza sconfitta la notte finisce. Ogni tavolo vinto riporta una stella. Ogni carta dice cosa fa quando entra o quando attacca. In una corsia illuminata si può anche posarla coperta: si gira quando l'avversario colpisce quella corsia. Una volta a partita si può soffiare sulla candela. Il Notebook tiene stelle, notti e i capitoli della storia. Buste e missioni non ci sono ancora.
 
 *You share one candle. When it burns low, you can lie.*
 

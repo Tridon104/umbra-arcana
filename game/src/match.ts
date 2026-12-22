@@ -1,16 +1,17 @@
 import { CARDS, CARD_IDS, type CardId } from './cards.ts';
 import {
-  RULES, SMOKE, YOU, believe, blow, call, canBlow, canCall, canPlay, canPlaceIn, endTurn, laneLit, newGame, play,
+  RULES, SMOKE, YOU, believe, blow, call, canBlow, canCall, canPlay, canPlaceIn, canSet, endTurn, laneLit, newGame, play, setCard,
   type Event, type Side, type State,
 } from './game.ts';
 import { doubts, plan } from './smoke.ts';
 import { foeOf, type Foe } from './foes.ts';
 import { setGloom, sound } from './audio.ts';
+import { save, settings } from './settings.ts';
 import { an, backHTML, cardHTML, element, sign, unitHTML } from './ui.ts';
 
 export interface Result { winner: Side | null; health: [number, number]; turns: number; gotAway: number; caught: number; lies: number; calls: number; blew: boolean; honestWin: boolean }
 
-type Action = { t: 'end' } | { t: 'blow' } | { t: 'call'; lane: number } | { t: 'play'; uid: number; lane: number; claim: CardId | null };
+type Action = { t: 'end' } | { t: 'blow' } | { t: 'call'; lane: number } | { t: 'set'; uid: number; lane: number } | { t: 'play'; uid: number; lane: number; claim: CardId | null };
 
 interface Piece {
   uid: number;
@@ -20,14 +21,15 @@ interface Piece {
   body: HTMLElement;
   lane: number | null;
   claim: CardId | null;
+  set: boolean;
   hp: number;
   x: number; y: number; a: number; s: number;
 }
 
 const LANE_X = [716, 960, 1204];
 const ROW_Y = [606, 402];
-const HAND_Y = 962;
-const HAND_W = 172;
+const HAND_Y = 918;
+const HAND_W = 168;
 const UNIT_W = 176;
 const TOP_OF_CANDLE = 462;
 
@@ -123,6 +125,10 @@ export class Match {
       this.hud();
       this.panel('');
       this.say(this.line('open'), 3600);
+      if (!settings.knowsRules) {
+        await this.caption('Get his health to 0', 'Pick a card. It says what it does. Drop it on a lane, or set it face down. End your turn and your cards hit.');
+        save({ knowsRules: true });
+      }
       for (let i = 0; i < RULES.hand; i++) for (const side of [YOU, SMOKE] as Side[]) {
         const held = this.s.hands[side][i];
         this.deal(side, held.uid, held.id);
@@ -155,6 +161,7 @@ export class Match {
       if (a.t === 'end') await this.show(endTurn(this.s));
       else if (a.t === 'blow') { this.blew = true; await this.puff(YOU); }
       else if (a.t === 'call') await this.strike(YOU, a.lane);
+      else if (a.t === 'set') await this.show(setCard(this.s, YOU, a.uid, a.lane));
       else await this.playYours(a);
     }
   }
@@ -197,6 +204,11 @@ export class Match {
       if (!p) break;
       await this.wait(500 + Math.random() * 500);
       const real = this.s.hands[SMOKE].find(c => c.uid === p.uid)!.id;
+      if (p.set) {
+        this.say('I will wait.', 1600);
+        await this.show(setCard(this.s, SMOKE, p.uid, p.lane));
+        continue;
+      }
       const before = p.claim && (this.s.known[SMOKE].includes(p.claim) || this.s.lanes[SMOKE].some(u => u?.claim === p.claim));
       const events = play(this.s, SMOKE, p.uid, p.lane, p.claim);
       if (p.claim) {
@@ -271,6 +283,34 @@ export class Match {
         this.paint(p);
         this.land(p);
         return this.wait(260);
+      }
+      case 'set': {
+        const p = this.toTable(e.uid, e.lane, null);
+        p.set = true;
+        this.paint(p);
+        sound('down');
+        this.bounce(p);
+        this.panel(`<h1>Face down</h1><p>It waits. It flips when that lane is hit.</p>`);
+        return this.wait(520);
+      }
+      case 'flip': {
+        const p = this.pieces.get(e.uid);
+        if (!p) return;
+        p.set = false;
+        p.claim = null;
+        await this.flip(p, unitHTML(e.real, p.hp, UNIT_W));
+        sound('caught');
+        this.panel(`<h1>${CARDS[e.real].name}</h1><p>${CARDS[e.real].rule}</p>`);
+        return this.wait(480);
+      }
+      case 'effect': {
+        this.panel(`<h1>${CARDS[this.pieces.get(e.uid)?.id ?? 'bogeye'].name}</h1><p>${e.text}</p>`);
+        return this.wait(420);
+      }
+      case 'heal': {
+        this.view.health[e.side] += e.amount;
+        this.hud();
+        return this.wait(280);
       }
       case 'declare': {
         const p = this.toTable(e.uid, e.lane, e.claim);
@@ -416,7 +456,7 @@ export class Match {
 
   private deal(side: Side, uid: number, id: CardId) {
     const el = element(`<div class="piece" data-uid="${uid}"><div class="body"></div></div>`);
-    const p: Piece = { uid, side, id, el, body: el.firstElementChild as HTMLElement, lane: null, claim: null, hp: CARDS[id].hp, x: side === YOU ? 1500 : 960, y: side === YOU ? 1260 : -160, a: 20, s: 1 };
+    const p: Piece = { uid, side, id, el, body: el.firstElementChild as HTMLElement, lane: null, claim: null, set: false, hp: CARDS[id].hp, x: side === YOU ? 1500 : 960, y: side === YOU ? 1260 : -160, a: 20, s: 1 };
     this.pieces.set(uid, p);
     this.$(side === YOU ? '.hand' : '.smoke-hand').append(el);
     if (side === YOU) {
@@ -454,6 +494,7 @@ export class Match {
 
   private paint(p: Piece) {
     if (p.lane === null) p.body.innerHTML = p.side === YOU ? cardHTML(p.id, HAND_W) : backHTML(128);
+    else if (p.set) p.body.innerHTML = backHTML(UNIT_W);
     else if (p.claim) p.body.innerHTML = backHTML(UNIT_W, { id: p.claim, hp: p.hp, truth: p.side === SMOKE ? undefined : p.claim === p.id ? 'and it is' : `really ${CARDS[p.id].name}` });
     else p.body.innerHTML = unitHTML(p.id, p.hp, UNIT_W);
     this.shade(p);
@@ -479,7 +520,7 @@ export class Match {
       p.el.classList.toggle('idle', !!this.act && !this.playable(p.uid));
       if (this.drag?.uid === p.uid && this.drag.moved) return;
       p.x = 960 + k * gap;
-      p.y = up ? 906 : HAND_Y + k * k * 5;
+      p.y = up ? 790 : HAND_Y + k * k * 5;
       p.a = up ? 0 : k * 2.6;
       p.s = up ? 1.36 : 1;
       this.move(p, 200);
@@ -550,7 +591,7 @@ export class Match {
         alive.add(u.uid);
         const p = this.pieces.get(u.uid);
         if (!p) return;
-        if (p.claim !== u.claim || p.hp !== u.hp) { p.claim = u.claim; p.hp = u.hp; this.paint(p); }
+        if (p.claim !== u.claim || p.hp !== u.hp || p.set !== u.set) { p.claim = u.claim; p.hp = u.hp; p.set = u.set; this.paint(p); }
       });
     }
     if (this.s.pending) alive.add(this.s.pending.card.uid);
@@ -595,14 +636,20 @@ export class Match {
     const can = canPlay(s, YOU);
     const any = can && s.hands[YOU].some(c => this.playable(c.uid));
     this.$('.end').classList.toggle('ready', !!this.act && !any);
-    const text = !can ? 'You have burned more than he has. End your turn.'
-      : !any ? 'Nothing left to play. End your turn.'
-        : you === him ? 'You can play one more card.' : 'You can play until you have burned more than he has.';
+    const held = this.selected === null ? undefined : s.hands[YOU].find(c => c.uid === this.selected);
+    const text = !can ? 'You have burned more wax than he has. End your turn, and your cards hit.'
+      : !any ? 'Nothing left to play. End your turn, and your cards hit.'
+        : held ? `Drop ${CARDS[held.id].name} on a lane. A lit lane can also take it face down.`
+          : 'Pick a card. Each card says what it does. Then end your turn: your cards hit straight ahead.';
     const blowNow = canBlow(s, YOU) && !!this.act;
     const b = this.$('.blow');
     b.hidden = !blowNow;
-    const dark = s.lanes[SMOKE].some(u => u?.claim) && s.matches[YOU] > 0 ? '<p class="hint">You can also strike a match at one of his face-down cards. Click it.</p>' : '';
-    this.panel(`<h1>${last ? 'Your last turn' : 'Your turn'}</h1><p>${text}</p>${tally}${dark}`);
+    const dark = s.lanes[SMOKE].some(u => u?.claim) && s.matches[YOU] > 0 ? '<p class="hint">His face-down card: click it if you think he is lying.</p>' : '';
+    const setBtn = held && [0, 1, 2].some(lane => canSet(s, YOU, lane)) && !!this.act
+      ? sign('Set face down', 'teal', 'set', 'position:relative;width:320px;height:78px;margin-top:18px', 36, -1)
+      : '';
+    const rule = held ? `<p class="rule-now">${CARDS[held.id].rule}</p>` : '';
+    this.panel(`<h1>${last ? 'Your last turn' : 'Your turn'}</h1><p class="goal">Get his health to 0. If the candle dies first, more health wins.</p><p>${text}</p>${rule}${setBtn}${tally}${dark}`);
   }
 
   private panel(html: string) { this.$('.panel').innerHTML = html; }
@@ -674,16 +721,33 @@ export class Match {
     this.selected = uid;
     this.markLanes(uid);
     this.layoutHand();
+    if (this.act) this.status();
   }
 
   private markLanes(uid: number | null) {
+    if (uid === null) this.root.classList.remove('setting');
     this.root.classList.toggle('aiming', uid !== null);
     this.root.querySelectorAll<HTMLButtonElement>('.lane').forEach((el, lane) => {
-      el.disabled = uid === null || !this.fits(uid, lane);
+      const setting = this.root.classList.contains('setting');
+      el.disabled = uid === null || (setting ? !canSet(this.s, YOU, lane) : !this.fits(uid, lane));
       const held = this.s.hands[YOU].find(c => c.uid === uid);
       el.classList.toggle('spell', !!held && laneLit(this.s, lane) && !!CARDS[held.id].spell);
       el.classList.toggle('over', lane === this.target);
     });
+  }
+
+  private armSet() {
+    if (this.selected === null || !this.act) return;
+    this.root.classList.add('setting');
+    sound('click');
+    this.panel(`<h1>Set it</h1><p>Pick a lit lane. The card stays face down and flips when he hits that lane.</p>`);
+    this.markLanes(this.selected);
+  }
+
+  private trySet(uid: number, lane: number) {
+    this.root.classList.remove('setting');
+    if (!this.act || !canSet(this.s, YOU, lane)) { this.select(null); this.status(); return; }
+    this.act({ t: 'set', uid, lane });
   }
 
   private tryPlay(uid: number, lane: number) {
@@ -775,10 +839,15 @@ export class Match {
     this.root.addEventListener('click', e => {
       const t = e.target as Element;
       const lane = t.closest<HTMLElement>('.lane')?.dataset.lane;
-      if (lane && this.selected !== null) { this.tryPlay(this.selected, Number(lane)); return; }
+      if (lane && this.selected !== null) {
+        if (this.root.classList.contains('setting')) this.trySet(this.selected, Number(lane));
+        else this.tryPlay(this.selected, Number(lane));
+        return;
+      }
       const action = t.closest<HTMLElement>('[data-do]')?.dataset.do;
       if (action === 'end') this.end();
       if (action === 'blow' && this.act && canBlow(this.s, YOU)) this.act({ t: 'blow' });
+      if (action === 'set' && this.selected !== null) this.armSet();
       if (action === 'liar' || action === 'pass') this.reply(action === 'liar');
       const p = pieceOf(t);
       if (p && p.side === SMOKE && p.lane !== null && this.act && canCall(this.s, YOU, p.lane)) this.accuse(p.lane);
