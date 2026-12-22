@@ -6,20 +6,20 @@ import { settings } from './settings.ts';
 import type { Result } from './match.ts';
 import { ARROW, backHTML, cardHTML, sign, stripHTML, unitHTML } from './ui.ts';
 
-/** The signs are part of the painting. Each button lights up its own piece of it. */
-const SIGNS: [string, string, string][] = [
-  ['play', 'Play', '68px 128px,456px 124px,457px 297px,102px 335px'],
-  ['packs', 'Packs', '57px 340px,454px 320px,454px 471px,90px 509px'],
-  ['deck', 'Deck', '80px 511px,427px 484px,429px 633px,108px 671px'],
-  ['shop', 'Shop', '88px 681px,426px 638px,426px 785px,116px 835px'],
-  ['settings', 'Settings', '146px 831px,401px 793px,403px 899px,158px 947px'],
+/** Each sign is its own picture, cut from the painting. left, top, width, height. */
+const SIGNS: [string, string, number, number, number, number][] = [
+  ['play', 'Play', 77, 125, 379, 197],
+  ['packs', 'Packs', 64, 328, 388, 175],
+  ['deck', 'Deck', 82, 500, 343, 169],
+  ['shop', 'Shop', 88, 670, 340, 161],
+  ['settings', 'Settings', 155, 814, 246, 123],
 ];
 
 const back = (title: string, size = 84) => `<button class="title" data-do="menu" style="font-size:${size}px">${ARROW}${title}</button>`;
 
 export const menu = () => `
   <img class="fill" src="art/menu.webp" alt="Umbra Arcana. Mister Smoke holds out a hand of cards on the observatory roof.">
-  ${SIGNS.map(([action, name, quad]) => `<button class="painted-sign" data-do="${action}" aria-label="${name}" style="clip-path:polygon(${quad})"></button>`).join('')}
+  ${SIGNS.map(([action, name, left, top, w, h]) => `<button class="painted-sign" data-do="${action}" aria-label="${name}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px"><img class="hole" src="art/hole-${action}.webp" alt=""><img class="face" src="art/sign-${action}.webp" alt=""></button>`).join('')}
   ${sign('Notebook', 'teal', 'book', 'left:1560px;top:930px;width:260px;height:90px', 46, 1)}
   <div class="closed" role="status" hidden></div>`;
 

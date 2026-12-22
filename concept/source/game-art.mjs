@@ -31,6 +31,7 @@ const cut = async (img, left, top, width, height) => sharp(await sharp(img).extr
 for (const id of ['bogeye', 'imp', 'cheddar', 'vial', 'toad', 'jelly', 'diver', 'smoke']) await webp(await sharp(src(`${id}.jpg`)).resize(600).toBuffer(), `${id}.webp`);
 for (const [from, to] of [['bg-table', 'table'], ['bg-waiting', 'waiting'], ['bg-victory', 'victory'], ['bg-defeat', 'defeat']]) await webp(src(`${from}.jpg`), `${to}.webp`, 88);
 await webp(join(here, '..', '01-main-menu.jpg'), 'menu.webp', 88);
+await import('./cut-signs.mjs');
 for (const n of [1, 2, 3, 4]) await webp(src(`tale-${n}.jpg`), `tale-${n}.webp`, 86);
 // The opponents, idle and caught, keyed off their magenta and trimmed the same way for both moods.
 for (const foe of ['cheddar', 'imp', 'toad', 'diver']) {

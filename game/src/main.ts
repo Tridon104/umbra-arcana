@@ -167,7 +167,7 @@ const ACTIONS: Record<string, () => void> = {
 
 stage.addEventListener('click', e => {
   const hit = e.target as HTMLElement;
-  if (hit.matches('.menu .painted-sign') === false && hit.closest('.menu') && !hit.closest('[data-do]')) {
+  if (!hit.closest('.menu .painted-sign') && hit.closest('.menu') && !hit.closest('[data-do]')) {
     const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale;
     if (x > 1130 && x < 1330 && y > 60 && y < 300) { hatTaps++; if (hatTaps === 5) found('hat', 'The flame on his hat is not a candle. Do not tell him.'); }
     if (x > 1560 && y > 300 && y < 520) found('dome', 'The telescope still points at the empty part of the sky. She never moved it.');
