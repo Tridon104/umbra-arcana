@@ -1,3 +1,4 @@
+import { ANOMALIES } from './rules/anomalies.ts';
 import { CARD_IDS, CARDS, type CardId, type Rarity } from './rules/cards.ts';
 import { RULES } from './rules/config.ts';
 import { FOES, type Foe } from './foes.ts';
@@ -30,18 +31,31 @@ export const waiting = (name = 'Mister Smoke') => `
   <div class="abs note" style="left:124px;top:372px;font-size:36px">The candle is already on the table.</div>
   ${sign('Cancel', 'grey', 'menu', 'left:120px;top:926px;width:250px;height:90px', 50, -1.5)}`;
 
-const rule = (title: string, text: string) => `<li><div><h2>${title}</h2><p>${text}</p></div></li>`;
-
 export const rules = (button: string) => `
   <div class="over-all rules" role="dialog" aria-label="How to play">
-    <h1>Every card has a dark side</h1>
-    <ol>
-      ${rule('Take three stars', 'Each round an anomaly scores both rows. The higher score takes the star. A tie gives nothing.')}
-      ${rule('Light and shadow', 'The candle lights its column and the two beside it. A card played in the light uses Light. In shadow it uses Shadow.')}
-      ${rule('Plan in secret', 'Choose a card, a free column, and whether the candle stays or steps. Your rival chooses at the same time.')}
-      ${rule('Wax is the length', `The candle starts with ${RULES.waxStart} notches. Each round burns 1. Each side that moves the candle burns 1 more, even if the moves cancel.`)}
-      ${rule('No health', 'Creatures stay on the table and count for the anomaly. They do not attack. First to 3 stars wins. If the candle dies, more stars wins.')}
-    </ol>
+    <h1>First to ${RULES.starsToWin} stars</h1>
+    <p class="rules-lead">No health and no attack. Each round an anomaly scores both rows. The higher score takes the star. A tie, or both scores at zero, gives nothing.</p>
+    <div class="rules-cols">
+      <section>
+        <h2>A round</h2>
+        <ol>
+          <li>An anomaly is shown. It does not change after you choose.</li>
+          <li>In secret, pick a card and a free column on your row, or pass. If your row is full, you may replace one of your creatures.</li>
+          <li>Choose Left, Stay, or Right for the candle. Your rival chooses at the same time and does not see your card.</li>
+          <li>Both candle moves happen together. The candle stays on columns 2, 3, or 4. Opposite moves cancel.</li>
+          <li>Cards are placed. Light or Shadow is set by the candle after that move, and it stays even if the light changes later.</li>
+          <li>Effects resolve in the initiative shown before the choice. Then the anomaly scores the final table.</li>
+        </ol>
+      </section>
+      <section>
+        <h2>Light and shadow</h2>
+        <p>The candle lights its column and the two beside it. A card played in the light uses Light. In shadow it uses Shadow. Creatures already on the table count for the anomaly. They do not attack, and they do not use their effect again.</p>
+        <h2>Wax</h2>
+        <p>The candle starts with ${RULES.waxStart} notches. Each round burns 1. Each side that moves the candle burns 1 more, even if the moves cancel. There is no timer. If the wax runs out, more stars wins. Equal stars is a draw.</p>
+        <h2>Anomalies</h2>
+        <ul>${ANOMALIES.map(a => `<li><b>${a.name}.</b> ${a.rule}</li>`).join('')}</ul>
+      </section>
+    </div>
     ${sign(button, 'orange', 'close', 'left:790px;top:962px;width:340px;height:92px', 54, -1)}
   </div>`;
 
