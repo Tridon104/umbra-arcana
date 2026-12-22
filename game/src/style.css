@@ -210,15 +210,17 @@ h2 { font-weight: 900; line-height: 1; text-transform: uppercase; }
 
 /* Rules and leaving */
 .over-all { position: absolute; inset: 0; z-index: 80; background: var(--night); }
-.rules { padding: 74px 110px; }
-.rules h1 { font-size: 100px; }
-.rules ol { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 46px 90px; margin-top: 62px; }
-.rules li { display: grid; grid-template-columns: 210px 1fr; gap: 30px; align-items: center; min-height: 200px; }
-.rules .pic { position: relative; display: grid; place-items: center; height: 200px; }
+.rules { padding: 44px 110px 0; }
+.rules h1 { font-size: 80px; }
+.rules ol { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 80px; margin-top: 26px; }
+.rules li { display: grid; grid-template-columns: 170px 1fr; gap: 26px; align-items: center; min-height: 172px; }
+.rules .pic { position: relative; display: grid; place-items: center; height: 172px; }
+.rules .pic > img:not(.tip) { max-height: 160px; }
+.rules .pic .card { zoom: .82; }
 .rules .tip { position: absolute; top: -34px; height: 62px; }
 .rules .pair { display: flex; gap: 4px; }
-.rules h2 { font-size: 46px; color: var(--yellow); }
-.rules p { font-size: 32px; line-height: 1.18; margin-top: 8px; }
+.rules h2 { font-size: 40px; color: var(--yellow); }
+.rules p { font-size: 28px; line-height: 1.16; margin-top: 6px; }
 .leaving { background: rgb(15 9 34 / .93); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
 .leaving h1 { font-size: 120px; }
 .leaving p { font-size: 42px; color: var(--dim); margin: -14px 0 26px; }
@@ -253,3 +255,56 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 34px; background: var
 @media (prefers-reduced-motion: reduce) {
   .mister, .candle .flame, .end.ready, .screen { animation: none !important; }
 }
+
+/* The night */
+.blow { position: absolute; left: 1500px; top: 800px; width: 150px; height: 150px; border-radius: 50%; }
+.blow span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; font-weight: 900; font-size: 50px; text-transform: uppercase; color: var(--ink); background: var(--teal); border: 5px solid var(--ink); box-shadow: inset 0 0 0 5px #3aa39e, 0 0 0 9px #4b4660, 0 0 0 13px var(--ink); }
+.blow small { position: absolute; left: 0; right: 0; bottom: -34px; text-align: center; font-size: 26px; color: var(--dim); }
+.blow:hover span { transform: scale(1.05) rotate(3deg); }
+.candle .flame.blown { animation: blown .5s ease-out; }
+@keyframes blown { 30% { transform: skewX(38deg) scale(.8, .7); } }
+.tell { position: absolute; border-radius: 50%; pointer-events: none; }
+.tell.nervous { animation: twitch .18s steps(2) infinite; }
+@keyframes twitch { 50% { translate: 3px -2px; } }
+[data-foe=diver] .tell.nervous::before, [data-foe=diver] .tell.nervous::after { content: ''; position: absolute; width: 14px; height: 14px; border: 3px solid #cfe6e2; border-radius: 50%; animation: bubble 1s ease-out infinite; }
+[data-foe=diver] .tell.nervous::before { left: 40%; bottom: 10%; }
+[data-foe=diver] .tell.nervous::after { left: 60%; bottom: 30%; animation-delay: .4s; }
+@keyframes bubble { to { translate: 0 -70px; opacity: 0; } }
+.mister .body, .mister .face { height: 100%; object-fit: contain; object-position: 50% 100%; }
+.tables { left: 110px; right: 110px; top: 290px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 26px; }
+.seat { position: relative; padding: 18px 18px 24px; background: #241a45; border: 4px solid var(--ink); border-radius: 14px 11px 16px 10px; text-align: center; }
+.seat.now { background: #123f42; outline: 5px solid var(--orange); }
+.seat img { width: 100%; height: 210px; object-fit: contain; object-position: 50% 100%; }
+.seat h2 { font-size: 40px; margin-top: 12px; }
+.seat p { font-size: 27px; color: var(--dim); margin-top: 8px; min-height: 96px; }
+.seat .nums { display: flex; justify-content: space-between; font-size: 26px; color: var(--yellow); margin-top: 10px; }
+.star { display: inline-block; width: 34px; height: 34px; background: var(--yellow); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.seat .star { position: absolute; right: 14px; top: 14px; }
+.lives { display: flex; gap: 14px; }
+.lives i { width: 26px; height: 70px; background: var(--cream); border: 3px solid var(--ink); border-radius: 3px; }
+.lives i.gone { background: #3a3058; height: 22px; margin-top: 48px; }
+.lives.big i { width: 34px; height: 96px; }
+.lives.big i.gone { height: 28px; margin-top: 68px; }
+.result { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: var(--night); }
+.result h1 { font-size: 120px; }
+.result p { font-size: 42px; color: var(--dim); }
+.jar { display: flex; gap: 12px; min-height: 40px; align-items: center; font-size: 34px; color: var(--dim); }
+.end-note { right: 110px; top: 150px; width: 640px; }
+.end-note p { font-size: 40px; margin-top: 18px; }
+.tale { left: 110px; bottom: 90px; width: 1100px; padding: 36px 44px 40px; background: rgb(23 16 43 / .88); border: 5px solid var(--ink); }
+.tale.plain { position: absolute; left: 260px; top: 200px; bottom: auto; background: none; border: 0; }
+.tale h1 { font-size: 84px; margin-bottom: 18px; }
+.tale p { font-size: 42px; line-height: 1.2; margin-top: 10px; }
+.skip { position: absolute; left: 110px; top: 950px; }
+.chapters { left: 640px; top: 200px; display: grid; gap: 18px; width: 560px; }
+.chapter { display: flex; gap: 22px; align-items: center; font-size: 42px; text-align: left; padding: 14px 22px; background: #241a45; border: 4px solid var(--ink); }
+.chapter b { font-weight: 900; color: var(--yellow); }
+.chapter.locked { opacity: .45; }
+.sky { left: 1280px; top: 220px; display: grid; gap: 26px; }
+.kept { display: flex; gap: 18px; align-items: center; font-size: 36px; color: var(--dim); }
+.kept .star { background: #3a3058; }
+.kept.on { color: var(--cream); }
+.kept.on .star { background: var(--yellow); }
+.blow-pic { display: grid; place-items: center; width: 150px; height: 150px; border-radius: 50%; background: var(--teal); color: var(--ink); font-weight: 900; font-size: 48px; text-transform: uppercase; border: 5px solid var(--ink); }
+.rules .lives { justify-content: center; }
+.egg { position: absolute; left: 50%; bottom: 60px; translate: -50% 0; z-index: 90; max-width: 1100px; padding: 22px 36px 26px; background: var(--cream); color: var(--ink); border: 5px solid var(--ink); border-radius: 16px 12px 18px 11px; font-weight: 900; font-size: 40px; line-height: 1.05; }

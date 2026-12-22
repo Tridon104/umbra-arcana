@@ -5,7 +5,7 @@ export const YOU: Side = 0;
 export const SMOKE: Side = 1;
 export const other = (s: Side): Side => (s === 0 ? 1 : 0);
 
-export const RULES = { wax: 30, sidesDark: 18, health: 25, matches: 3, hand: 4, darkCost: 2 };
+export const RULES = { wax: 30, sidesDark: 18, health: 25, matches: 3, hand: 4, darkCost: 2, blow: 6 };
 
 /** `claim` is null for a face-up card. A face-down card fights as whatever its owner says it is. */
 export interface Unit { uid: number; real: CardId; claim: CardId | null; hp: number }
@@ -28,6 +28,8 @@ export interface State {
   turnCount: number;
   /** A card just declared in the dark, waiting to be believed or not. */
   pending: Pending | null;
+  /** Each side may blow on the candle once a match. */
+  blows: [number, number];
   /** Turns left once the candle is out. */
   lastTurns: number | null;
   over: { winner: Side | null; reason: 'health' | 'candle' } | null;
@@ -43,6 +45,7 @@ export type Event =
   | { t: 'caught'; side: Side; lane: number; uid: number; real: CardId; claim: CardId; unit: boolean }
   | { t: 'honest'; side: Side; lane: number; uid: number; real: CardId; damage: number }
   | { t: 'wax'; amount: number }
+  | { t: 'blow'; side: Side }
   | { t: 'dark'; what: 'sides' | 'all' }
   | { t: 'turn'; side: Side }
   | { t: 'finale' }
@@ -65,14 +68,14 @@ export const laneLit = (s: State, lane: number) => s.wax > RULES.sidesDark || (s
 /** In the dark every card burns the same, so the price never gives a lie away. */
 export const costIn = (s: State, lane: number, id: CardId) => (laneLit(s, lane) ? CARDS[id].cost : RULES.darkCost);
 
-export function newGame(rnd: Random = Math.random, first: Side = YOU): State {
+export function newGame(rnd: Random = Math.random, first: Side = YOU, wax = RULES.wax, health: [number, number] = [RULES.health, RULES.health]): State {
   let uid = 1;
   const deck = () => shuffle(DECK, rnd).map(id => ({ uid: uid++, id }));
   const decks: State['decks'] = [deck(), deck()];
   return {
-    wax: RULES.wax, burned: [0, 0], health: [RULES.health, RULES.health], matches: [RULES.matches, RULES.matches],
+    wax, burned: [0, 0], health: [...health], matches: [RULES.matches, RULES.matches],
     hands: [decks[0].splice(0, RULES.hand), decks[1].splice(0, RULES.hand)], decks,
-    lanes: [[null, null, null], [null, null, null]], known: [[], []], caught: [0, 0], proven: [0, 0],
+    lanes: [[null, null, null], [null, null, null]], known: [[], []], caught: [0, 0], proven: [0, 0], blows: [1, 1],
     turn: first, turnCount: 1, pending: null, lastTurns: null, over: null,
   };
 }
@@ -83,6 +86,19 @@ export const canPlay = (s: State, side: Side) =>
 
 export function canPlaceIn(s: State, side: Side, lane: number, as: CardId) {
   return canPlay(s, side) && (!!CARDS[as].spell || !s.lanes[side][lane]);
+}
+
+/** Blow on the candle: it loses wax, and the dark comes early for both of you. */
+export function canBlow(s: State, side: Side) {
+  return !s.over && !s.pending && s.turn === side && s.blows[side] > 0 && s.wax > 0;
+}
+
+export function blow(s: State, side: Side): Event[] {
+  if (!canBlow(s, side)) throw new Error('cannot blow');
+  s.blows[side]--;
+  const out: Event[] = [{ t: 'blow', side }];
+  burn(s, RULES.blow, out);
+  return out;
 }
 
 function burn(s: State, amount: number, out: Event[]) {

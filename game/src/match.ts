@@ -1,15 +1,16 @@
 import { CARDS, CARD_IDS, type CardId } from './cards.ts';
 import {
-  RULES, SMOKE, YOU, believe, call, canCall, canPlay, canPlaceIn, endTurn, laneLit, newGame, play,
+  RULES, SMOKE, YOU, believe, blow, call, canBlow, canCall, canPlay, canPlaceIn, endTurn, laneLit, newGame, play,
   type Event, type Side, type State,
 } from './game.ts';
-import { MISTER_SMOKE, doubts, plan } from './smoke.ts';
+import { doubts, plan } from './smoke.ts';
+import { foeOf, type Foe } from './foes.ts';
 import { setGloom, sound } from './audio.ts';
 import { an, backHTML, cardHTML, element, sign, unitHTML } from './ui.ts';
 
-export interface Result { winner: Side | null; health: [number, number]; turns: number; gotAway: number; caught: number }
+export interface Result { winner: Side | null; health: [number, number]; turns: number; gotAway: number; caught: number; lies: number; calls: number; blew: boolean; honestWin: boolean }
 
-type Action = { t: 'end' } | { t: 'call'; lane: number } | { t: 'play'; uid: number; lane: number; claim: CardId | null };
+type Action = { t: 'end' } | { t: 'blow' } | { t: 'call'; lane: number } | { t: 'play'; uid: number; lane: number; claim: CardId | null };
 
 interface Piece {
   uid: number;
@@ -35,34 +36,19 @@ const LEFT = Symbol('left the table');
 
 const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
-const An = (name: string) => an(name).replace(/^a/, 'A');
 
-const LINES = {
-  declare: (name: string) => pick([`${name}. Naturally.`, `This one? ${An(name)}.`, `Put me down for ${an(name)}.`, `${name}. You can trust me.`, `And here we have ${an(name)}.`]),
-  again: (name: string) => pick([`Another ${name}.`, `${name}. Yes, again.`]),
-  caught: ['Worth a try.', 'It was dark.', 'Hm. Must have been the wrong one.', 'You were not meant to look.'],
-  honest: ['I said so.', 'Manners. It was the truth.', 'That was a waste of a match.'],
-  calling: ['No. Show me.', 'I have a match for that.', 'Let us have a look.'],
-  gotYou: ['I thought so.', 'You blinked.', 'I do this for a living.'],
-  wrongYou: ['Oh. It really was.', 'How disappointing. You are honest.'],
-  passes: ['If you say so.', 'Fine.', 'I will allow it.', 'Sounds likely.'],
-  sides: 'Ah. Much better.',
-  out: 'Now we can talk.',
-  open: ['Sit down. The candle is already burning.', 'You brought your own goggles. Good.', 'Same cards as last time. Probably.'],
-};
-
-const HUD = `
+const hudHTML = (foe: Foe, top: number) => `
   <img class="fill" src="art/table.webp" alt="">
   <div class="layer smoke-hand"></div>
-  <div class="mister"><img class="body" src="art/mister-idle.webp" alt="Mister Smoke"></div>
+  <div class="mister"><img class="body" src="art/${foe.id}-idle.webp" alt="${foe.name}"></div>
   <div class="dark"><i></i></div>
-  <div class="mister lit"><img class="face" src="art/mister-idle.webp" alt=""><img class="hat-flame" src="art/hat-flame.webp" alt=""></div>
+  <div class="mister lit"><img class="face" src="art/${foe.id}-idle.webp" alt="">${foe.id === 'smoke' ? '<img class="hat-flame" src="art/hat-flame.webp" alt="">' : `<i class="tell" style="left:${foe.tell.box[0] * K}px;top:${foe.tell.box[1] * K}px;width:${foe.tell.box[2] * K}px;height:${foe.tell.box[3] * K}px"></i>`}</div>
   <div class="match-light"></div>
   <div class="lanes">${LANE_X.map((x, i) => `<button class="lane" data-lane="${i}" style="left:${x - 100}px" aria-label="Lane ${i + 1}"><i></i><i></i></button>`).join('')}</div>
   <div class="layer table"></div>
   <img class="girl" src="art/girl.webp" alt="">
   <div class="layer hand"></div>
-  <div class="badge smoke-health" aria-label="Mister Smoke's health"></div>
+  <div class="badge smoke-health" aria-label="${foe.name}'s health"></div>
   <div class="matches smoke-matches"></div>
   <div class="badge your-health" aria-label="Your health"></div>
   <div class="matches your-matches"></div>
@@ -72,15 +58,19 @@ const HUD = `
     <img class="saucer" src="art/saucer.webp" alt="">
     <div class="wax"><img src="art/candle.webp" alt=""></div>
     <img class="flame" src="art/hat-flame.webp" alt="">
-    <div class="mark" style="bottom:${waxHeight(RULES.sidesDark) + 88}px">sides go dark</div>
+    ${top > RULES.sidesDark ? `<div class="mark" style="bottom:${waxHeight(RULES.sidesDark, top) + 88}px">sides go dark</div>` : ''}
     <div class="left"><b></b><span>wax left</span></div>
   </div>
+  <button class="blow" data-do="blow" hidden><span>Blow</span><small>candle -${RULES.blow}</small></button>
   <button class="end" data-do="end"><span>End<br>turn</span></button>
   <nav class="corner"><button data-do="rules">Rules</button><button data-do="leave">Leave</button></nav>
   <div class="caption" hidden></div>`;
 
-function waxHeight(wax: number) {
-  return wax <= 0 ? 16 : 30 + (wax / RULES.wax) * (TOP_OF_CANDLE - 30);
+/** The sprite is drawn 400 wide from a 1280 picture. */
+const K = 400 / 1280;
+
+function waxHeight(wax: number, top: number) {
+  return wax <= 0 ? 16 : 30 + (Math.min(wax, top) / top) * (TOP_OF_CANDLE - 30);
 }
 
 export class Match {
@@ -104,13 +94,19 @@ export class Match {
   private off = new AbortController();
 
   private scale: () => number;
+  private foe: Foe;
+  private lies = 0;
+  private calls = 0;
+  private blew = false;
 
-  constructor(root: HTMLElement, scale: () => number, first: Side) {
+  constructor(root: HTMLElement, scale: () => number, first: Side, foe: Foe = foeOf('smoke')) {
     this.root = root;
     this.scale = scale;
-    this.s = newGame(Math.random, first);
+    this.foe = foe;
+    this.s = newGame(Math.random, first, foe.wax, [RULES.health, foe.health]);
     this.view = { health: [...this.s.health], matches: [...this.s.matches], wax: this.s.wax };
-    root.innerHTML = HUD;
+    root.innerHTML = hudHTML(foe, foe.wax);
+    root.dataset.foe = foe.id;
     this.listen();
   }
 
@@ -126,7 +122,7 @@ export class Match {
     try {
       this.hud();
       this.panel('');
-      this.say(pick(LINES.open), 3600);
+      this.say(this.line('open'), 3600);
       for (let i = 0; i < RULES.hand; i++) for (const side of [YOU, SMOKE] as Side[]) {
         const held = this.s.hands[side][i];
         this.deal(side, held.uid, held.id);
@@ -138,7 +134,8 @@ export class Match {
       this.status();
       await this.wait(1500);
       const { winner } = this.s.over;
-      return { winner, health: [Math.max(0, this.s.health[0]), Math.max(0, this.s.health[1])], turns: this.s.turnCount, gotAway: this.gotAway, caught: this.s.caught[SMOKE] };
+      if (winner === YOU) this.say(this.line('lose'), 0); else if (winner === SMOKE) this.say(this.line('win'), 0);
+      return { winner, health: [Math.max(0, this.s.health[0]), Math.max(0, this.s.health[1])], turns: this.s.turnCount, gotAway: this.gotAway, caught: this.s.caught[SMOKE], lies: this.lies, calls: this.calls, blew: this.blew, honestWin: winner === YOU && this.lies === 0 };
     } catch (e) {
       if (e === LEFT) return null;
       throw e;
@@ -156,6 +153,7 @@ export class Match {
       this.select(null);
       this.status();
       if (a.t === 'end') await this.show(endTurn(this.s));
+      else if (a.t === 'blow') { this.blew = true; await this.puff(YOU); }
       else if (a.t === 'call') await this.strike(YOU, a.lane);
       else await this.playYours(a);
     }
@@ -166,29 +164,36 @@ export class Match {
     await this.show(play(this.s, YOU, a.uid, a.lane, a.claim));
     if (!this.s.pending) return;
     await this.wait(750 + Math.random() * 500);
-    if (canCall(this.s, SMOKE, a.lane) && doubts(this.s, SMOKE, a.lane, MISTER_SMOKE, Math.random)) {
-      this.say(pick(LINES.calling));
+    if (canCall(this.s, SMOKE, a.lane) && doubts(this.s, SMOKE, a.lane, this.foe.temper, Math.random)) {
+      this.say(this.line('calling'));
       await this.wait(500);
       await this.strike(SMOKE, a.lane);
       return;
     }
-    if (a.claim !== held.id) this.gotAway++;
-    if (Math.random() < 0.6) this.say(pick(LINES.passes), 1800);
+    if (a.claim !== held.id) { this.gotAway++; this.lies++; }
+    if (Math.random() < 0.6) this.say(this.line('passes'), 1800);
     await this.show(believe(this.s));
   }
 
   private async smokeTurn() {
     this.status();
     await this.wait(700);
+    // Behind in the light, he would rather play in the dark.
+    if (canBlow(this.s, SMOKE) && this.s.wax > RULES.sidesDark && this.s.health[SMOKE] - this.s.health[YOU] < -3) {
+      this.say(this.line('blow'), 2200);
+      await this.wait(500);
+      await this.puff(SMOKE);
+      await this.wait(600);
+    }
     for (let lane = 0; lane < 3 && !this.s.over; lane++) {
-      if (!canCall(this.s, SMOKE, lane) || !doubts(this.s, SMOKE, lane, MISTER_SMOKE, Math.random)) continue;
-      this.say(pick(LINES.calling));
+      if (!canCall(this.s, SMOKE, lane) || !doubts(this.s, SMOKE, lane, this.foe.temper, Math.random)) continue;
+      this.say(this.line('calling'));
       await this.wait(600);
       await this.strike(SMOKE, lane);
       await this.wait(500);
     }
     while (!this.s.over) {
-      const p = plan(this.s, SMOKE, MISTER_SMOKE, Math.random);
+      const p = plan(this.s, SMOKE, this.foe.temper, Math.random);
       if (!p) break;
       await this.wait(500 + Math.random() * 500);
       const real = this.s.hands[SMOKE].find(c => c.uid === p.uid)!.id;
@@ -196,9 +201,9 @@ export class Match {
       const events = play(this.s, SMOKE, p.uid, p.lane, p.claim);
       if (p.claim) {
         const name = CARDS[p.claim].name;
-        const line = before ? LINES.again(name) : LINES.declare(name);
-        this.say(line, 0);
-        // His tell: the flame on the hat. Mostly right, never certain.
+        const again = this.foe.lines.again;
+        this.say(before && again.length ? pick(again) : pick(this.foe.declare(name)), 0);
+        // His tell. Mostly right, never certain.
         if (Math.random() < (p.claim === real ? 0.2 : 0.7)) this.nervous();
       }
       await this.show(events);
@@ -224,6 +229,7 @@ export class Match {
     const foe: Side = by === YOU ? SMOKE : YOU;
     const piece = [...this.pieces.values()].find(p => p.side === foe && p.lane === lane && p.claim && (!this.s.pending || p.uid === this.s.pending.card.uid));
     const events = call(this.s, by, lane);
+    if (by === YOU) this.calls++;
     this.view.matches[by] = this.s.matches[by];
     this.hud();
     sound('strike');
@@ -321,8 +327,8 @@ export class Match {
         if (!p) return;
         await this.flip(p, unitHTML(e.real, CARDS[e.real].hp, UNIT_W));
         sound(e.side === SMOKE ? 'caught' : 'wrong');
-        if (e.side === SMOKE) { this.face('caught'); this.say(pick(LINES.caught), 2600); }
-        else this.say(pick(LINES.gotYou), 2600);
+        if (e.side === SMOKE) { this.face('caught'); this.say(this.line('caught'), 2600); }
+        else this.say(this.line('gotYou'), 2600);
         this.panel(`<h1>${e.side === SMOKE ? 'Caught' : 'Caught you'}</h1><p>It was ${an(CARDS[e.real].name)}, not ${an(CARDS[e.claim].name)}. The card burns.</p>`);
         await this.wait(650);
         await this.burn(p);
@@ -337,12 +343,14 @@ export class Match {
         await this.flip(p, unitHTML(e.real, p.hp, UNIT_W));
         const caller: Side = e.side === YOU ? SMOKE : YOU;
         sound(caller === YOU ? 'wrong' : 'caught');
-        this.say(pick(caller === YOU ? LINES.honest : LINES.wrongYou), 2600);
+        this.say(this.line(caller === YOU ? 'honest' : 'wrongYou'), 2600);
         this.panel(`<h1>${caller === YOU ? 'It was true' : 'He was wrong'}</h1><p>${CARDS[e.real].name} hits ${caller === YOU ? 'you' : 'him'} for ${e.damage}.</p>`);
         await this.wait(450);
         this.damage(null, caller, e.damage);
         return this.wait(900);
       }
+      case 'blow':
+        return this.wait(200);
       case 'wax':
         this.view.wax -= e.amount;
         this.hud();
@@ -351,7 +359,7 @@ export class Match {
         sound('dark');
         this.light();
         for (const p of this.pieces.values()) if (p.lane !== null) this.shade(p);
-        this.say(e.what === 'all' ? LINES.out : LINES.sides, 2800);
+        if (this.foe.id === 'smoke') this.say(e.what === 'all' ? 'Now we can talk.' : 'Ah. Much better.', 2800);
         return this.caption(e.what === 'all' ? 'Lights out' : 'The sides go dark', e.what === 'all' ? 'One last turn each' : 'Cards there go face down. Say what you like.');
       case 'turn':
         this.status();
@@ -564,7 +572,7 @@ export class Match {
     }
     this.$('.candle .left b').textContent = String(wax);
     const candle = this.$('.candle');
-    candle.style.setProperty('--h', `${waxHeight(wax)}px`);
+    candle.style.setProperty('--h', `${waxHeight(wax, this.foe.wax)}px`);
     candle.classList.toggle('out', wax === 0);
     candle.classList.toggle('low', wax > 0 && wax <= 6);
     setGloom(wax === 0 ? 1 : 1 - wax / RULES.wax);
@@ -590,6 +598,9 @@ export class Match {
     const text = !can ? 'You have burned more than he has. End your turn.'
       : !any ? 'Nothing left to play. End your turn.'
         : you === him ? 'You can play one more card.' : 'You can play until you have burned more than he has.';
+    const blowNow = canBlow(s, YOU) && !!this.act;
+    const b = this.$('.blow');
+    b.hidden = !blowNow;
     const dark = s.lanes[SMOKE].some(u => u?.claim) && s.matches[YOU] > 0 ? '<p class="hint">You can also strike a match at one of his face-down cards. Click it.</p>' : '';
     this.panel(`<h1>${last ? 'Your last turn' : 'Your turn'}</h1><p>${text}</p>${tally}${dark}`);
   }
@@ -607,6 +618,19 @@ export class Match {
       <p class="hint">${clue}<br>If you are wrong, it hits you for ${c.atk}.</p>`);
   }
 
+  private line(kind: keyof Foe['lines']) { return pick(this.foe.lines[kind].length ? this.foe.lines[kind] : ['...']); }
+
+  /** Someone blows: the flame bends, the candle drops. */
+  private async puff(by: Side) {
+    sound('dark');
+    const flame = this.$('.candle .flame');
+    flame.classList.add('blown');
+    this.$('.mister:not(.lit)').animate([{ translate: '0' }, { translate: by === SMOKE ? '0 10px' : '0' }, { translate: '0' }], 400);
+    await this.show(blow(this.s, by));
+    await this.wait(500);
+    flame.classList.remove('blown');
+  }
+
   private say(text: string, ms = 2200) {
     const el = this.$('.says');
     clearTimeout(this.talkTimer);
@@ -617,11 +641,11 @@ export class Match {
   }
 
   private hush() { this.$('.says').hidden = true; }
-  private nervous() { this.$('.hat-flame').classList.add('nervous'); }
-  private calm() { this.$('.hat-flame').classList.remove('nervous'); }
+  private nervous() { (this.root.querySelector('.hat-flame') ?? this.$('.tell')).classList.add('nervous'); }
+  private calm() { (this.root.querySelector('.hat-flame') ?? this.$('.tell')).classList.remove('nervous'); }
 
   private face(mood: 'idle' | 'caught') {
-    for (const img of this.root.querySelectorAll<HTMLImageElement>('.mister .body, .mister .face')) img.src = `art/mister-${mood}.webp`;
+    for (const img of this.root.querySelectorAll<HTMLImageElement>('.mister .body, .mister .face')) img.src = `art/${this.foe.id}-${mood}.webp`;
   }
 
   private async caption(title: string, text: string) {
@@ -754,6 +778,7 @@ export class Match {
       if (lane && this.selected !== null) { this.tryPlay(this.selected, Number(lane)); return; }
       const action = t.closest<HTMLElement>('[data-do]')?.dataset.do;
       if (action === 'end') this.end();
+      if (action === 'blow' && this.act && canBlow(this.s, YOU)) this.act({ t: 'blow' });
       if (action === 'liar' || action === 'pass') this.reply(action === 'liar');
       const p = pieceOf(t);
       if (p && p.side === SMOKE && p.lane !== null && this.act && canCall(this.s, YOU, p.lane)) this.accuse(p.lane);

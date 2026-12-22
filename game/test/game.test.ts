@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS, DECK, type CardId } from '../src/cards.ts';
-import { RULES, believe, call, canCall, canPlay, endTurn, laneLit, newGame, play, type State } from '../src/game.ts';
+import { RULES, believe, blow, canBlow, call, canCall, canPlay, endTurn, laneLit, newGame, play, type State } from '../src/game.ts';
 import { MISTER_SMOKE, suspicion } from '../src/smoke.ts';
 import { playOut, rng } from './sim.ts';
 
@@ -102,4 +102,16 @@ describe('balance', () => {
     expect(rate({ fear: 0.4 })).toBeLessThan(0.45);
     expect(rate({ doubts: 0 })).toBeLessThan(0.45);
   }, 60000);
+});
+
+describe('the blow', () => {
+  it('takes wax off the candle, once a match, and can put the sides in the dark', () => {
+    const s = setUp([], [], 20);
+    expect(canBlow(s, 0)).toBe(true);
+    const events = blow(s, 0);
+    expect(s.wax).toBe(20 - RULES.blow);
+    expect(events.some(e => e.t === 'dark')).toBe(true);
+    expect(canBlow(s, 0)).toBe(false);
+    expect(canBlow(s, 1)).toBe(false);
+  });
 });

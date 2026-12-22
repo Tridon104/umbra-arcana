@@ -31,6 +31,16 @@ const cut = async (img, left, top, width, height) => sharp(await sharp(img).extr
 for (const id of ['bogeye', 'imp', 'cheddar', 'vial', 'toad', 'jelly', 'diver', 'smoke']) await webp(await sharp(src(`${id}.jpg`)).resize(600).toBuffer(), `${id}.webp`);
 for (const [from, to] of [['bg-table', 'table'], ['bg-waiting', 'waiting'], ['bg-victory', 'victory'], ['bg-defeat', 'defeat']]) await webp(src(`${from}.jpg`), `${to}.webp`, 88);
 await webp(join(here, '..', '01-main-menu.jpg'), 'menu.webp', 88);
+for (const n of [1, 2, 3, 4]) await webp(src(`tale-${n}.jpg`), `tale-${n}.webp`, 86);
+// The opponents, idle and caught, keyed off their magenta and trimmed the same way for both moods.
+for (const foe of ['cheddar', 'imp', 'toad', 'diver']) {
+  const keyed = await Promise.all(['idle', 'caught'].map(m => key(`${foe}-${m}-magenta.jpg`)));
+  const boxes = await Promise.all(keyed.map(async k => (await sharp(k).trim({ threshold: 12 }).toBuffer({ resolveWithObject: true })).info));
+  const left = Math.min(...boxes.map((b, i) => -b.trimOffsetLeft)), top = Math.min(...boxes.map(b => -b.trimOffsetTop));
+  const right = Math.max(...boxes.map((b, i) => -b.trimOffsetLeft + b.width)), bottom = Math.max(...boxes.map(b => -b.trimOffsetTop + b.height));
+  for (const [i, m] of ['idle', 'caught'].entries()) await webp(await sharp(keyed[i]).extract({ left, top, width: right - left, height: bottom - top }).resize({ height: 620 }).toBuffer(), `${foe}-${m}.webp`);
+}
+for (const m of ['idle', 'caught']) await sharp(out(`mister-${m}.webp`)).toFile(out(`smoke-${m}.webp`));
 await sharp(join(here, '..', '01-main-menu.jpg')).extract({ left: 660, top: 0, width: 1260, height: 662 }).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 84 }).toFile(join(here, '..', '..', 'game', 'public', 'og.jpg'));
 
 // Smoke's hat flame is its own picture, so it can tremble.

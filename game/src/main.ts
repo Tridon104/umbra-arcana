@@ -3,7 +3,9 @@ import '@fontsource/londrina-solid/400.css';
 import '@fontsource/londrina-solid/900.css';
 import './style.css';
 import { applyVolumes, setGloom, sound, wake } from './audio.ts';
-import { SMOKE, YOU, type Side } from './game.ts';
+import { SMOKE, YOU } from './game.ts';
+import { FOES } from './foes.ts';
+import { CHAPTERS, chapterFor } from './story.ts';
 import { Match } from './match.ts';
 import * as screens from './screens.ts';
 import { save, settings } from './settings.ts';
@@ -40,25 +42,81 @@ function menu() {
 
 const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
 
-async function play(first: Side) {
-  show('waiting', screens.waiting());
-  const mine = visit;
-  await Promise.all([loadArt(), pause(2200)]);
-  if (visit !== mine) return;
-  if (!settings.knowsRules) {
-    await openRules('Deal');
-    if (visit !== mine) return;
-    save({ knowsRules: true });
-  }
-  const screen = show('match');
-  const current = match = new Match(screen, () => scale, first);
-  const result = await current.run();
-  if (!result || match !== current) return;
-  save({ played: settings.played + 1 });
-  setGloom(result.winner === YOU ? 0 : 0.6);
-  show('ending', screens.ending(result));
-  sound(result.winner === YOU ? 'win' : 'lose');
+/** Resolves when the player presses the button with this action. */
+function pressed(action: string) {
+  return new Promise<void>(done => {
+    const on = (e: Event) => {
+      if ((e.target as Element).closest?.(`[data-do=${action}]`)) { stage.removeEventListener('click', on); done(); }
+    };
+    stage.addEventListener('click', on);
+  });
 }
+
+async function story(chapter: number) {
+  for (let page = 0; page < CHAPTERS[chapter].pages.length; page++) {
+    show('story', screens.storyPage(chapter, page));
+    const mine = visit;
+    const skip = await Promise.race([pressed('story-next').then(() => false), pressed('story-skip').then(() => true)]);
+    if (visit !== mine) return;
+    if (skip) break;
+  }
+  save({ read: Math.max(settings.read, chapter + 1) });
+}
+
+const LINES_BETWEEN = ['The candle is shorter at the next table.', 'Nobody here plays the same way twice. Except the Diver.', 'Keep your matches. You will want them later.', 'He is watching from the bar. He always is.'];
+
+async function night() {
+  const mine = ++nightId;
+  if (settings.read < 1 && settings.nights === 0) await story(0);
+  if (nightId !== mine) return;
+  let losses = 0, table = 0;
+  const wonTonight: string[] = [];
+  while (table < FOES.length && losses < 3) {
+    const foe = FOES[table];
+    show('night', screens.nightMap(table, settings.stars, losses, table === 0 ? 'Five tables. Three chances. One candle, getting shorter.' : LINES_BETWEEN[table % LINES_BETWEEN.length]));
+    await pressed('sit');
+    if (nightId !== mine) return;
+    show('waiting', screens.waiting(foe.name));
+    const v = visit;
+    await Promise.all([loadArt(), pause(1600)]);
+    if (visit !== v) return;
+    if (!settings.knowsRules) {
+      await openRules('Deal');
+      if (visit !== v) return;
+      save({ knowsRules: true });
+    }
+    const screen = show('match');
+    const current = match = new Match(screen, () => scale, (settings.played + table) % 2 === 0 ? YOU : SMOKE, foe);
+    const result = await current.run();
+    if (!result || match !== current) return;
+    save({ played: settings.played + 1 });
+    const won = result.winner === YOU;
+    if (won) {
+      wonTonight.push(foe.id);
+      if (!settings.stars.includes(foe.id)) save({ stars: [...settings.stars, foe.id] });
+      sound('win');
+    } else { losses++; sound('lose'); }
+    table++;
+    if (table < FOES.length && losses < 3) {
+      await overlay(screens.tableResult(foe, won, settings.stars.length, won ? foe.lines.lose[0] : foe.lines.win[0]));
+      if (nightId !== mine) return;
+    }
+  }
+  const dawn = losses < 3;
+  save({ nights: settings.nights + 1, dawns: settings.dawns + (dawn ? 1 : 0) });
+  setGloom(dawn ? 0 : 0.7);
+  show('night-end', screens.nightOver(dawn, wonTonight.length, settings.nights));
+  sound(dawn ? 'win' : 'lose');
+  const chapter = chapterFor(settings.nights, settings.dawns);
+  if (chapter > settings.read) {
+    await pause(2600);
+    if (nightId !== mine || !stage.querySelector('.night-end')) return;
+    await story(chapter);
+    if (nightId === mine + 0 && !match) show('night-end', screens.nightOver(dawn, wonTonight.length, settings.nights));
+  }
+}
+
+let nightId = 0;
 
 let closeOverlay: (() => void) | null = null;
 
@@ -83,9 +141,19 @@ function closed(text: string, y: number) {
   sound('closed');
 }
 
+function found(id: string, text: string) {
+  if (!settings.eggs.includes(id)) save({ eggs: [...settings.eggs, id] });
+  const note = element(`<div class="egg">${text}</div>`);
+  stage.append(note);
+  sound('caught');
+  setTimeout(() => note.remove(), 4200);
+}
+let hatTaps = 0;
+
 const ACTIONS: Record<string, () => void> = {
-  play: () => void play(settings.played % 2 === 0 ? YOU : SMOKE),
-  again: () => void play(settings.played % 2 === 0 ? YOU : SMOKE),
+  play: () => void night(),
+  again: () => void night(),
+  book: () => show('book', screens.book(settings.stars, settings.nights, settings.dawns, settings.eggs.length, settings.read)),
   packs: () => closed('No packs tonight.', 366),
   shop: () => closed('Closed. The owner is playing cards.', 690),
   deck: () => show('deck', screens.deck()),
@@ -98,7 +166,16 @@ const ACTIONS: Record<string, () => void> = {
 };
 
 stage.addEventListener('click', e => {
-  const action = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do;
+  const hit = e.target as HTMLElement;
+  if (hit.matches('.menu .painted-sign') === false && hit.closest('.menu') && !hit.closest('[data-do]')) {
+    const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale;
+    if (x > 1130 && x < 1330 && y > 60 && y < 300) { hatTaps++; if (hatTaps === 5) found('hat', 'The flame on his hat is not a candle. Do not tell him.'); }
+    if (x > 1560 && y > 300 && y < 520) found('dome', 'The telescope still points at the empty part of the sky. She never moved it.');
+  }
+  if (hit.closest('.match .candle') && match) found('saucer', 'Brass. Stolen, probably. The wax is not.');
+  const el = (e.target as Element).closest<HTMLElement>('[data-do]');
+  const action = el?.dataset.do;
+  if (action === 'chapter' && el?.dataset.chapter) { sound('click'); void story(Number(el.dataset.chapter)).then(menu); return; }
   if (!action || !ACTIONS[action]) return;
   if (action !== 'packs' && action !== 'shop') sound('click');
   ACTIONS[action]();

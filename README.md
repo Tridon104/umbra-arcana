@@ -1,6 +1,6 @@
 # Umbra Arcana
 
-Gioco di carte per PC (Steam / Epic Games), cupo e magico, con testi in inglese. Una giovane scienziata sfida Mister Smoke, una creatura di fumo con tuba e candela, sul tetto di un vecchio osservatorio. Il progetto contiene la prima partita giocabile, contro il computer, e i concept da cui nasce.
+Gioco di carte per PC (Steam / Epic Games), cupo e magico, con testi in inglese. Una giovane scienziata sfida Mister Smoke, una creatura di fumo con tuba e candela, sul tetto di un vecchio osservatorio. Il progetto contiene la notte giocabile contro cinque avversari, e i concept da cui nasce.
 
 ## Direzione artistica
 
@@ -29,6 +29,8 @@ Gioco di carte per PC (Steam / Epic Games), cupo e magico, con testi in inglese.
 Le schermate 03, 08 e 09 sono nate prima del gioco: mostrano ancora il mana o numeri vecchi. Buste e shop esistono solo come concept.
 
 ## Il gioco (`game/`)
+
+Una notte sono cinque tavoli: Cheddar Fiend, Ember Imp, Toad Hexer, Old Diver e Mister Smoke. La candela parte sempre più corta e ogni avversario ha un carattere diverso. Alla terza sconfitta la notte finisce. Ogni tavolo vinto riporta una stella. Una volta a partita si può soffiare sulla candela. Il Notebook tiene stelle, notti e i capitoli della storia. Buste e missioni non ci sono ancora.
 
 *You share one candle. When it burns low, you can lie.*
 

@@ -1,7 +1,7 @@
-export interface Settings { music: number; cards: number; wind: number; knowsRules: boolean; played: number }
+export interface Settings { music: number; cards: number; wind: number; knowsRules: boolean; played: number; nights: number; dawns: number; stars: string[]; eggs: string[]; read: number }
 
 const KEY = 'umbra-arcana';
-const DEFAULTS: Settings = { music: 70, cards: 85, wind: 40, knowsRules: false, played: 0 };
+const DEFAULTS: Settings = { music: 70, cards: 85, wind: 40, knowsRules: false, played: 0, nights: 0, dawns: 0, stars: [], eggs: [], read: 0 };
 
 function load(): Settings {
   try {
