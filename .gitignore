@@ -1,3 +1,4 @@
 node_modules/
 concept/source/build/
 concept/source/.page.html
+game/dist/

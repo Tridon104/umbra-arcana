@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "render": "node render.mjs"
+    "render": "node render.mjs",
+    "game-art": "node game-art.mjs"
   },
   "dependencies": {
     "@fontsource/londrina-solid": "^5.3.1",
