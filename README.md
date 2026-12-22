@@ -34,7 +34,7 @@ Da confermare. *A card game where you can cheat, but only in the dark.*
 - **La luce si restringe.** Con più di 12 di cera tutto il tavolo è illuminato, da 12 a 1 solo il centro, a 0 niente.
 - **Alla luce si gioca scoperto.** Al buio la carta va coperta e si dichiara cos'è. Vale come la carta dichiarata, e si paga la cera di quella.
 - **Tre fiammiferi a testa.** Uno serve a scoprire una carta avversaria. Se era una bugia, la carta brucia. Se era vera, chi ha dubitato subisce il suo attacco.
-- **Il mazzo è un indizio.** Le copie per carta sono poche e note, quindi il terzo Old Diver è di sicuro falso.
+- **Il mazzo è un indizio.** Le copie per carta sono poche e note, quindi se sul tavolo ci sono tre Old Diver almeno uno è falso.
 
 I numeri sono un punto di partenza da provare giocando. `03-match.jpg` mostra ancora il mana: va aggiornata se la proposta passa.
 
