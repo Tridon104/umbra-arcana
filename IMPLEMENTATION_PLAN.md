@@ -48,3 +48,16 @@ L'apertura della busta ha il sigillo di cera, le carte coperte e il giro una per
 Bog Eye accanto a Cheddar, entrambi in ombra, apre una pagina del taccuino.
 Se la cera finisce in parità, last light concede un ultimo giro.
 La cera iniziale è 11, non 7: con 7 il duello durava circa tre round.
+
+
+## Fase 3.1 — revisione giocabilità
+
+- [x] Anteprima pubblica delle alternative della candela e bersagli realmente validi.
+- [x] Nove anomalie: tre nuovi obiettivi posizionali e missioni associate.
+- [x] Avversari con mazzi propri, punteggio bot calcolato sul round concluso e replay coerente.
+- [x] Deck builder con bozza separata dal mazzo salvato.
+- [x] Buste cumulate, limiti copie rispettati, odds dinamici, salvataggi precedenti migrati.
+- [x] Continuità dei tre duelli Tonight, ricompense e feedback missioni.
+- [ ] Playtest con giocatori e regolazione dei tassi di pari, difficoltà e tempi.
+- [ ] Animazioni di risoluzione basate su stati intermedi, nuove illustrazioni e ampliamento della collezione.
+- [ ] Challenge condivise e contenuti pensati per streaming, dopo la validazione della base.

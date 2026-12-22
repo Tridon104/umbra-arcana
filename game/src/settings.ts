@@ -1,4 +1,5 @@
 import { CARD_IDS, STARTER, type CardId } from './rules/cards.ts';
+import { RULES } from './rules/config.ts';
 
 export interface MissionState { progress: number; done: boolean; claimed: boolean }
 
@@ -26,7 +27,8 @@ export interface Settings {
   secrets: string[];
   unlocked: string[];
   pendingPack: CardId[] | null;
-  freePack: boolean;
+  freePacks: number;
+  pendingPackDust: number;
   lastSeed: number;
   packsOpened: number;
   wins: number;
@@ -43,26 +45,26 @@ function starterCollection(): Partial<Record<CardId, number>> {
 }
 
 const DEFAULTS: Settings = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   music: 70, cards: 85, wind: 40, master: 80,
   reducedMotion: false, skipAnim: false, readable: false,
   knowsRules: false, tutorialDone: false,
   played: 0, nights: 0, dawns: 0, stars: [], eggs: [], read: 0,
   dust: 0, collection: starterCollection(), deck: STARTER.slice(),
   missions: {}, secrets: [], unlocked: ['cheddar'],
-  pendingPack: null, freePack: false, lastSeed: 1,
+  pendingPack: null, freePacks: 0, pendingPackDust: 0, lastSeed: 1,
   packsOpened: 0, wins: 0, playedFaces: [],
 };
 
 function migrate(raw: Record<string, unknown>): Settings {
   const next = { ...DEFAULTS, ...raw } as Settings;
-  if (raw.schemaVersion !== 3) {
-    next.schemaVersion = 3;
+  if (raw.schemaVersion !== 4) {
+    next.schemaVersion = 4;
     next.packsOpened = typeof raw.packsOpened === 'number' ? raw.packsOpened : 0;
     next.wins = typeof raw.wins === 'number' ? raw.wins : 0;
     next.playedFaces = Array.isArray(raw.playedFaces) ? raw.playedFaces as string[] : [];
   }
-  if (raw.schemaVersion !== 2 && raw.schemaVersion !== 3) {
+  if (raw.schemaVersion !== 2 && raw.schemaVersion !== 3 && raw.schemaVersion !== 4) {
     next.collection = starterCollection();
     next.deck = STARTER.slice();
     next.dust = typeof raw.dust === 'number' ? raw.dust : 0;
@@ -72,8 +74,28 @@ function migrate(raw: Record<string, unknown>): Settings {
     next.pendingPack = null;
     next.tutorialDone = false;
   }
-  if (!Array.isArray(next.deck) || next.deck.length !== 15) next.deck = STARTER.slice();
+  next.freePacks = typeof raw.freePacks === 'number' && Number.isFinite(raw.freePacks)
+    ? Math.max(0, Math.floor(raw.freePacks)) : raw.freePack === true ? 1 : 0;
+  next.pendingPackDust = typeof raw.pendingPackDust === 'number' && Number.isFinite(raw.pendingPackDust)
+    ? Math.max(0, Math.floor(raw.pendingPackDust)) : 0;
+  if (!Array.isArray(next.pendingPack)) next.pendingPack = null;
+  else next.pendingPack = next.pendingPack.filter(id => CARD_IDS.includes(id));
+  if (next.pendingPack?.length === 0) next.pendingPack = null;
+  if (!Array.isArray(next.deck) || next.deck.length !== RULES.deckSize || next.deck.some(id => !CARD_IDS.includes(id))) next.deck = STARTER.slice();
   if (!next.collection || typeof next.collection !== 'object') next.collection = starterCollection();
+  for (const id of CARD_IDS) {
+    const n = next.collection[id] ?? 0;
+    next.collection[id] = Number.isFinite(n) ? Math.min(RULES.maxCopies, Math.max(0, Math.floor(n))) : 0;
+  }
+  // Recover a playable owned deck if a historical save contains invalid cards/copies.
+  const validDeck = next.deck.every(id => next.deck.filter(card => card === id).length <= (next.collection[id] ?? 0));
+  if (!validDeck) {
+    for (const [id, count] of Object.entries(starterCollection())) {
+      const card = id as CardId;
+      next.collection[card] = Math.max(next.collection[card] ?? 0, count);
+    }
+    next.deck = STARTER.slice();
+  }
   if (!Array.isArray(next.unlocked) || !next.unlocked.length) next.unlocked = ['cheddar'];
   return next;
 }

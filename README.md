@@ -27,9 +27,11 @@ Play apre Tonight: tre duelli, tavoli che si sbloccano vincendo. Quick Duel è u
 | --- | --- |
 | `game/src/rules/engine.ts` | Regole del duello, senza grafica |
 | `game/src/rules/cards.ts` | Catalogo delle 12 carte |
-| `game/src/rules/anomalies.ts` | Le sei anomalie |
-| `game/src/rules/bot.ts` | I cinque avversari |
+| `game/src/rules/anomalies.ts` | Le nove anomalie |
+| `game/src/rules/bot.ts` | I cinque profili di avversario |
 | `game/src/duel.ts` | Tavolo, planning, reveal, log, replay |
+| `game/src/rules/forecast.ts` | Anteprima tattica delle mosse della candela |
+| `game/src/rules/rivals.ts` | Mazzi unici degli avversari |
 | `game/src/progress.ts` | Collezione, buste, missioni |
 | `game/src/screens.ts` | Menu e schermate fuori dal tavolo |
 

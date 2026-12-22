@@ -49,8 +49,11 @@ Non c'è un timer. La cera conta le decisioni.
 - **Edge Lords.** Punti = proprie estremità occupate, colonne 1 e 5.
 - **Strange Company.** Punti = identità diverse nella propria fila.
 - **Perfect Pair.** 1 se hai esattamente due creature in luce, altrimenti 0.
+- **The Threshold.** 1 per coppia adiacente con una creatura in luce e una in ombra.
+- **Twin Orbit.** 1 per coppia speculare occupata (1–5, 2–4).
+- **The Constellation.** 1 per coppia adiacente di creature diverse (una creatura può partecipare a due coppie).
 
-Il mazzo delle anomalie è mescolato con il seed. Nessuna ripetizione finché il set non è finito.
+Il mazzo delle nove anomalie è mescolato con il seed. Nessuna ripetizione nel set né tra due set consecutivi. L’anteprima tattica mostra il punteggio potenziale e la faccia della carta per ogni movimento legale rivale, prima della carta avversaria e degli effetti.
 
 ## Carte
 
@@ -60,7 +63,7 @@ Il mazzo delle anomalie è mescolato con il seed. Nessuna ripetizione finché il
 | Cheddar Fiend | Common | Protegge una tua creatura adiacente dal prossimo spostamento forzato. | Scambia colonna con una creatura avversaria nella stessa zona, se le caselle d'arrivo sono libere. |
 | Ember Imp | Common | Consuma 1 cera in più. | Si sposta verso la casella illuminata libera più vicina. Pareggio: sinistra, o la scelta già pianificata. |
 | Vial of Doom | Common, azione | Toglie un sigillo. | Toglie una tua creatura e peschi. |
-| Wax Moth | Common | Protegge una tua creatura adiacente. | Recupera 1 cera, senza superare 7. |
+| Wax Moth | Common | Protegge una tua creatura adiacente. | Recupera 1 cera, senza superare 11. |
 | Sleepwalker | Common | Si blocca fino a fine round successivo. | Scambia colonna con una tua creatura non protetta. |
 | Toad Hexer | Unusual | Sigilla una casella libera rivale fino a fine round successivo. | Sposta una creatura avversaria di una colonna verso una casella libera, non sigillata e non protetta. |
 | Old Diver | Unusual | Blocca gli spostamenti forzati su di sé fino a fine round successivo. | Recupera la carta in cima al tuo scarto, se hai spazio. |
@@ -87,3 +90,12 @@ Protezione, blocco e sigillo durano fino a fine round successivo, oppure fino al
 ## Fuori da questo regolamento
 
 Niente valuta a pagamento. Lo shop resta Coming Soon finché non vende cosmetici a prezzo fisso. Twitch, multiplayer e cattura clip non fanno parte di questa versione.
+
+
+## Collezione e progressione
+
+Il mazzo iniziale ha 15 carte e lascia Mister Smoke e Crooked Clock da scoprire. I cinque avversari hanno mazzi propri indipendenti dalla collezione del giocatore. I salvataggi precedenti conservano carte, mazzi e premi validi. Ogni premio busta guadagnato si accumula e le probabilità si ricalcolano in base alle copie disponibili, massimo tre per carta. Una busta interrotta è ripresa senza pagare di nuovo; se mancano copie disponibili gli slot residui restituiscono 2 Star Dust ciascuno. A collezione completa non si consumano buste o polvere. Nessuna busta è acquistabile con denaro reale.
+
+## Segreto aggiuntivo
+
+"The Candle Refuses": conquista una stella in un round in cui le due intenzioni opposte annullano lo spostamento della candela. La pagina del notebook è nascosta fino alla scoperta ed è riscattabile una sola volta.
