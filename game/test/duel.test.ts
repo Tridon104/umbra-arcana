@@ -190,3 +190,23 @@ describe('bot', () => {
     expect(state.outcome).toMatch(/win|loss|draw/);
   });
 });
+
+describe('round animation snapshots', () => {
+  it('reports the candle movement and both plays before score without changing replay', () => {
+    const state = createMatch(17);
+    const plans: [Plan, Plan] = [
+      play(state, 0, 'bogeye', 1, { move: -1 }),
+      play(state, 1, 'bogeye', 2),
+    ];
+    const expected = cloneMatch(state);
+    resolveRound(expected, plans);
+    const frames: { type: string; candle: number; count: number }[] = [];
+    resolveRound(state, plans, (snapshot, event) => {
+      frames.push({ type: event.type, candle: snapshot.candle, count: snapshot.rows[0].length + snapshot.rows[1].length });
+    });
+    expect(frames.find(f => f.type === 'CANDLE')).toEqual({ type: 'CANDLE', candle: 2, count: 0 });
+    expect(frames.filter(f => f.type === 'PLAYED').map(f => f.count)).toEqual([1, 2]);
+    expect(frames.find(f => f.type === 'SCORE')?.count).toBe(2);
+    expect(state).toEqual(expected);
+  });
+});
