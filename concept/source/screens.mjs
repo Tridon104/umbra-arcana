@@ -23,7 +23,7 @@ const card = (id, w = 250, style = '', kind = '') => {
     <div class="foot">${kind === 'unit' ? '' : `<div class="name">${c.name}</div>${c.rule ? `<div class="rule">${c.rule}</div>` : ''}
     <div class="pips">${'<i></i>'.repeat(c.rarity)}</div>`}${stats}</div></div>`;
 };
-const back = (w = 250, style = '') => `<div class="card back" style="--w:${w}px;${style}"><div class="art">${ATOM}</div></div>`;
+const back = (w = 250, style = '', claim = '') => `<div class="card back" style="--w:${w}px;${style}"><div class="art">${ATOM}</div>${claim && `<div class="claim">${claim}</div>`}</div>`;
 const ARROW = '<svg class="arrow" viewBox="0 0 62 52"><path d="M27 3 4 26 27 49M5 26H59" fill="none" stroke="#efe5cf" stroke-width="10"/></svg>';
 const sign = (text, color, x, y, w, h, size, tilt = 0) =>
   `<div class="sign" style="--c:var(--${color});left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${size}px;transform:rotate(${tilt}deg)">${text}</div>`;
@@ -43,7 +43,7 @@ const onQuad = (id, ratio, corners, kind = '') => {
     (x1 - x0 + g * x1) / w, (y1 - y0 + g * y1) / w, 0, g / w,
     (x3 - x0 + k * x3) / h, (y3 - y0 + k * y3) / h, 0, k / h,
     0, 0, 1, 0, x0, y0, 0, 1];
-  return `<div class="quad" style="transform:matrix3d(${m.map(v => v.toFixed(8)).join(',')})">${card(id, w, `--r:${ratio}`, kind)}</div>`;
+  return `<div class="quad" style="transform:matrix3d(${m.map(v => v.toFixed(8)).join(',')})">${kind === 'back' ? back(w, `--r:${ratio}`, id) : card(id, w, `--r:${ratio}`, kind)}</div>`;
 };
 const layer = name => `<img class="layer" src="build/${name}.png">`;
 
@@ -67,6 +67,28 @@ const TABLE = [
   ['toad',    [[685.5, 331], [815, 331], [827.5, 484.5], [677.5, 482.5]]],
 ];
 const HAND = [['imp', 412, 581, -7], ['vial', 528, 569, -3.5], ['smoke', 645, 565, 0], ['jelly', 762, 569, 3.5], ['cheddar', 878, 581, 7]];
+
+// Late in a match: the candle lights only the middle of the table.
+const move = (quad, dx) => quad.map(([x, y]) => [x + dx, y]);
+const darkness = (...lights) => `<svg class="layer" viewBox="0 0 1280 720"><mask id="m"><rect width="1280" height="720" fill="#fff"/>${lights.map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#000"/>`).join('')}</mask><rect width="1280" height="720" fill="#090519" opacity=".74" mask="url(#m)"/></svg>`;
+const lateMatch = ({ lights, first, matches, talk, side }) => screen('url(build/empty-match.png)', `
+    ${darkness(...lights)}
+    <div class="painted">
+      ${first}
+      ${onQuad('diver', 1.08, TABLE[1][1], 'unit')}
+      ${onQuad('Old Diver', 1.08, move(TABLE[2][1], 20), 'back')}
+      ${onQuad('Toad Hexer<small>really Bog Eye</small>', 1.08, move(TABLE[3][1], -20), 'back')}
+      ${onQuad('Mister Smoke<small>honest, for once</small>', 1.08, move(TABLE[4][1], 26), 'back')}
+      ${[['imp', 470, 577, -5], ['vial', 587, 568, -2], ['jelly', 703, 568, 2], ['cheddar', 820, 577, 5]].map(([id, x, y, a]) => at(x * 1.5 - 90, y * 1.5, card(id, 180, `transform:rotate(${a}deg);transform-origin:50% 40%`))).join('')}
+    </div>
+    ${layer('match-hair')}${layer('health-you')}${layer('health-smoke')}
+    ${talk}${side}
+    <img class="abs" src="build/candle.png" style="left:1500px;top:262px;width:250px">
+    ${at(1465, 590, '<div style="width:320px;text-align:center"><h1 style="font-size:92px">6</h1><div style="font-size:34px;color:var(--dim)">wax left, for both of you</div></div>')}
+    ${Array.from({ length: matches }, (_, i) => `<img class="abs" src="build/matchstick.png" style="left:${214 + i * 46}px;top:${884 + (i % 2) * 6}px;height:140px;transform:rotate(${[5, -4, 7][i]}deg)">`).join('')}`);
+
+const slider = (name, v) => `<div class="opt"><span>${name}</span><div class="slider"><i style="width:${v}%"></i><b>${v}</b></div></div>`;
+const option = (name, v) => `<div class="opt"><span>${name}</span><span style="font-weight:900;color:var(--yellow)">${v}</span></div>`;
 
 const curve = () => {
   const bars = [1, 2, 3, 4, 5, 6, 7].map(n => ORDER.filter(id => CARDS[id].cost === n).reduce((s, id) => s + CARDS[id].copies, 0));
@@ -94,7 +116,7 @@ export const SCREENS = {
   '04-pack-opening': screen('url(art/bg-table.jpg)', `
     ${at(80, 56, '<h1 style="font-size:84px">' + ARROW + 'Packs</h1>')}
     ${at(1500, 74, '<div style="font-size:46px;text-align:right;width:340px">2 packs left</div>')}
-    <img class="abs" src="build/wrapper.png" style="left:18px;top:250px;width:440px;transform:rotate(-9deg)">
+    <img class="abs" src="build/wrapper.png" style="left:70px;top:340px;width:300px;transform:rotate(-9deg)">
     ${at(452, 368, card('bogeye', 244, 'transform:rotate(-3deg)'))}
     ${at(722, 342, card('cheddar', 244, 'transform:rotate(1.5deg)'))}
     ${at(992, 362, card('vial', 244, 'transform:rotate(-1deg)'))}
@@ -127,6 +149,37 @@ export const SCREENS = {
     </div>
     ${sign('Continue', 'orange', 1350, 660, 480, 100, 60, -.6)}
     ${sign('Play again', 'teal', 1350, 786, 480, 84, 48, .6)}`),
+
+  '08-in-the-dark': lateMatch({
+    lights: [[634, 280, 106, 262]], matches: 3,
+    first: onQuad('Old Diver', 1.08, move(TABLE[0][1], -20), 'back'),
+    talk: '<div class="says" style="left:70px;top:120px;width:430px">This one? Another Old Diver.</div>',
+    side: `${sign('Liar!', 'orange', 74, 372, 350, 120, 78, -1.5)}${sign('Let it pass', 'grey', 74, 520, 350, 84, 44, .6)}
+      ${at(78, 634, '<div class="note" style="width:400px">Calling it costs one match.<br>A deck holds two Old Divers.</div>')}`,
+  }),
+
+  '09-caught': lateMatch({
+    lights: [[634, 280, 106, 262], [450, 262, 104, 104]], matches: 2,
+    first: onQuad('cheddar', 1.08, move(TABLE[0][1], -20), 'unit'),
+    talk: '<div class="says" style="left:70px;top:120px;width:430px">Worth a try.</div>',
+    side: at(74, 350, `<h1 style="font-size:150px;color:var(--orange)">Caught</h1><div style="font-size:42px;line-height:1.15;width:430px;margin-top:10px">It was a Cheddar Fiend.<br>The card burns.</div>`),
+  }),
+
+  '10-shop': screen('url(art/bg-shop.jpg)', `
+    ${at(80, 56, '<h1 style="font-size:84px">' + ARROW + 'Shop</h1>')}
+    ${at(860, 74, '<div style="font-size:46px;width:340px;text-align:right"><b style="font-weight:900;color:var(--yellow)">1,250</b> coins</div>')}
+    <div class="abs" style="left:80px;top:220px;display:flex;gap:65px">
+      <div class="item"><div class="pic"><img src="build/pack.png" style="height:310px;transform:rotate(-3deg)"></div><h2>One pack</h2><p>Five cards</p>${sign('100', 'yellow', 0, 0, 190, 78, 48, -1)}</div>
+      <div class="item"><div class="pic">${[-16, -8, 0, 8, 16].map(a => `<img class="abs" src="build/pack.png" style="height:260px;left:86px;top:36px;transform-origin:50% 130%;transform:rotate(${a}deg)">`).join('')}</div><h2>Five packs</h2><p>One four-dot card for sure</p>${sign('450', 'yellow', 0, 0, 190, 78, 48, 1)}</div>
+      <div class="item"><div class="pic"><img src="build/candle.png" style="height:300px"></div><h2>Brass candle</h2><p>Looks only, same wax</p>${sign('800', 'yellow', 0, 0, 190, 78, 48, -.6)}</div>
+    </div>`),
+
+  '11-settings': screen(flat, `
+    <div class="abs" style="left:0;top:0;width:560px;height:1080px;background:#123f42"></div>
+    ${at(80, 56, '<h1 style="font-size:76px">' + ARROW + 'Settings</h1>')}
+    ${at(168, 220, `<div style="font-size:54px;line-height:1.75;color:#9fc4bd"><span style="color:var(--cream);font-weight:900;border-bottom:6px solid var(--orange)">Sound</span><br>Display<br>Controls<br>Account</div>`)}
+    ${at(700, 205, `<div style="width:1080px">${slider('Music', 70)}${slider('Cards and table', 85)}${slider('Mister Smoke', 60)}${slider('Wind on the roof', 40)}${option('Mute in background', 'On')}${option('Candle warning sound', 'Last 5 wax')}${option('Subtitles', 'English')}</div>`)}
+    ${sign('Done', 'orange', 1560, 938, 220, 90, 50, -1)}`),
 
   '07-card-design': screen(flat, `
     ${at(110, 120, card('smoke', 500))}

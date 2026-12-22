@@ -24,15 +24,15 @@ async function keyMagenta(src, dst) {
   const { data, info } = await sharp(src).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   for (let i = 0; i < data.length; i += 4) {
     const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-    const key = Math.min(1, Math.max(0, (r - g - 95) / 70)) * (r > b * 1.12 && r > 120 ? 1 : 0);
+    const key = Math.min(1, Math.max(0, (r - g - 95) / 70)) * (r > b * 1.12 && r > 120 && b - g > 40 ? 1 : 0);
     data[i + 3] = Math.round(255 * (1 - key));
   }
-  await sharp(data, { raw: info }).png().toFile(dst);
+  await sharp(await sharp(data, { raw: info }).png().toBuffer()).trim().png().toFile(dst);
 }
 
 await patchWords(join(v4, '01-menu-principale.jpg'), join(here, 'art/menu-english-signs.jpg'), [[30, 74, 284, 560, 30]], 'menu.png');
 await patchWords(join(v4, '03-partita.jpg'), join(here, 'art/match-english-button.jpg'), [[1108, 524, 130, 130, 65]], 'match.png');
-await keyMagenta(join(here, 'art/wrapper-magenta.jpg'), join(build, 'wrapper.png'));
+for (const n of ['wrapper', 'candle', 'pack', 'matchstick']) await keyMagenta(join(here, `art/${n}-magenta.jpg`), join(build, `${n}.png`));
 
 // Pieces of the paintings that pass in front of the cards.
 async function cutOut(src, polygon, file, blur = .6) {
@@ -74,6 +74,27 @@ await cutOut(join(here, 'art/bg-table.jpg'), [[321, 617], [446, 582], [576, 572]
     px[b + 3] = Math.round(255 * near * (alpha - .12) / .88);
   }
   await sharp(px, { raw: { width: 1280, height: 720, channels: 4 } }).png().toFile(join(build, 'match-laser.png'));
+}
+
+const circle = (x, y, r) => Array.from({ length: 48 }, (_, i) => [x + r * Math.cos(i * Math.PI / 24), y + r * Math.sin(i * Math.PI / 24)]);
+await cutOut(join(build, 'match.png'), circle(73.5, 635.5, 50), 'health-you.png');
+await cutOut(join(build, 'match.png'), [[711, 15], [755, 15], [760, 20], [760, 62], [755, 67], [711, 67], [706, 62], [706, 20]], 'health-smoke.png');
+
+// The same table with nothing on it but the two players: empty felt over the old cards, damage number, ray gun and mana.
+{
+  const holes = [
+    [[418, 190], [549, 190], [539, 324], [390, 322]], [[567, 190], [702, 190], [707, 324], [556, 322]], [[717, 190], [852, 190], [873, 323], [721, 322]],
+    [[395, 325], [545, 325], [536, 491], [368, 489]], [[680, 325], [821, 325], [834, 490], [671, 488]],
+    [[321, 617], [446, 582], [576, 572], [716, 574], [850, 588], [1000, 622], [985, 725], [346, 725]],
+    [[420, 136], [478, 136], [482, 165], [484, 196], [420, 196]], [[528, 380], [684, 380], [684, 410], [528, 410]],
+    [[955, 405], [1135, 405], [1135, 520], [1105, 540], [1092, 575], [955, 575]], [[127, 612], [318, 612], [318, 684], [127, 684]],
+  ];
+  const layers = [];
+  for (const [i, hole] of holes.entries()) {
+    await cutOut(join(here, 'art/bg-table.jpg'), hole, `hole-${i}.png`, 2);
+    layers.push({ input: join(build, `hole-${i}.png`) });
+  }
+  await sharp(join(here, 'art/match-no-laser.jpg')).composite([...layers, { input: join(build, 'match-hair.png') }]).png().toFile(join(build, 'empty-match.png'));
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/local/bin/google-chrome' });

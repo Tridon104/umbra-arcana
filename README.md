@@ -21,6 +21,22 @@ Gioco di carte per PC (Steam / Epic Games), cupo e magico, con testi in inglese.
 | `05-deck.jpg` | Collezione e mazzo da 20 carte |
 | `06-victory.jpg` | Vittoria: lei porta il cappello di Mister Smoke |
 | `07-card-design.jpg` | Le otto carte e il dorso |
+| `08-in-the-dark.jpg` | Proposta: al buio Mister Smoke dichiara una carta, credergli o no |
+| `09-caught.jpg` | Proposta: il fiammifero rivela la bugia |
+| `10-shop.jpg` | Shop: Mister Smoke al carretto |
+| `11-settings.jpg` | Impostazioni, sezione audio |
+
+## Proposta di gioco: la candela
+
+Da confermare. *A card game where you can cheat, but only in the dark.*
+
+- **Una sola candela per tutti e due.** Non c'è mana: ogni carta giocata consuma cera pari al suo costo. Si parte da 20.
+- **La luce si restringe.** Con più di 12 di cera tutto il tavolo è illuminato, da 12 a 1 solo il centro, a 0 niente.
+- **Alla luce si gioca scoperto.** Al buio la carta va coperta e si dichiara cos'è. Vale come la carta dichiarata, e si paga la cera di quella.
+- **Tre fiammiferi a testa.** Uno serve a scoprire una carta avversaria. Se era una bugia, la carta brucia. Se era vera, chi ha dubitato subisce il suo attacco.
+- **Il mazzo è un indizio.** Le copie per carta sono poche e note, quindi il terzo Old Diver è di sicuro falso.
+
+I numeri sono un punto di partenza da provare giocando. `03-match.jpg` mostra ancora il mana: va aggiornata se la proposta passa.
 
 ## Carte
 
