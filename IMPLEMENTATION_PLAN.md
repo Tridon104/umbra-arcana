@@ -44,7 +44,7 @@ Seed condiviso, Community Night, clip, boss nuovi, Twitch. Non sono in questa ve
 
 Il replay ricostruisce l'ultimo round da seed e intenzioni. Non esporta un video.
 Le quattro carte nuove usano un segnaposto dichiarato.
-L'apertura della busta mostra le tre carte e le mette in collezione. Non c'è ancora il sigillo di cera da rompere.
-Il secondo segreto, Bog Eye accanto a Cheddar in ombra, non ha ancora la reazione in tavolo.
-In simulazione restano molti pareggi: la candela è condivisa e le due file scelgono spesso colonne simili.
+L'apertura della busta ha il sigillo di cera, le carte coperte e il giro una per una.
+Bog Eye accanto a Cheddar, entrambi in ombra, apre una pagina del taccuino.
+Se la cera finisce in parità, last light concede un ultimo giro.
 La cera iniziale è 11, non 7: con 7 il duello durava circa tre round.

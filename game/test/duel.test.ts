@@ -44,6 +44,16 @@ describe('candle and light', () => {
     expect(state.candle).toBe(4);
   });
 
+  it('gives last light when wax ends on a tied score', () => {
+    const state = createMatch(9);
+    state.wax = 1;
+    state.stars = [1, 1];
+    resolveRound(state, [stay(), stay()]);
+    expect(state.lastLight).toBe(true);
+    expect(state.phase).toBe('plan');
+    expect(state.wax).toBe(RULES.lastLightWax);
+  });
+
   it('cancels opposite moves and still charges both intentions', () => {
     const state = createMatch(4);
     resolveRound(state, [stay(-1), stay(1)]);
@@ -58,7 +68,8 @@ describe('catalog', () => {
     expect(new Set(CARD_IDS).size).toBe(12);
     expect(STARTER).toHaveLength(RULES.deckSize);
     for (const id of CARD_IDS) expect(STARTER.filter(x => x === id).length).toBeLessThanOrEqual(RULES.maxCopies);
-    expect(CARDS.moth.art).toBeNull();
+    expect(CARDS.moth.art).toBe('moth');
+    expect(CARDS.crow.art).toBe('crow');
   });
 });
 

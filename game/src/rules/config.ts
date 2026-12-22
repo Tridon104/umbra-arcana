@@ -6,6 +6,7 @@ export const RULES = {
   candleMax: 4,
   candleStart: 3,
   waxStart: 11,
+  lastLightWax: 2,
   starsToWin: 3,
   deckSize: 15,
   maxCopies: 3,

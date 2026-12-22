@@ -28,6 +28,9 @@ export interface Settings {
   pendingPack: CardId[] | null;
   freePack: boolean;
   lastSeed: number;
+  packsOpened: number;
+  wins: number;
+  playedFaces: string[];
 }
 
 const KEY = 'umbra-arcana';
@@ -40,7 +43,7 @@ function starterCollection(): Partial<Record<CardId, number>> {
 }
 
 const DEFAULTS: Settings = {
-  schemaVersion: 2,
+  schemaVersion: 3,
   music: 70, cards: 85, wind: 40, master: 80,
   reducedMotion: false, skipAnim: false, readable: false,
   knowsRules: false, tutorialDone: false,
@@ -48,12 +51,18 @@ const DEFAULTS: Settings = {
   dust: 0, collection: starterCollection(), deck: STARTER.slice(),
   missions: {}, secrets: [], unlocked: ['cheddar'],
   pendingPack: null, freePack: false, lastSeed: 1,
+  packsOpened: 0, wins: 0, playedFaces: [],
 };
 
 function migrate(raw: Record<string, unknown>): Settings {
   const next = { ...DEFAULTS, ...raw } as Settings;
-  if (raw.schemaVersion !== 2) {
-    next.schemaVersion = 2;
+  if (raw.schemaVersion !== 3) {
+    next.schemaVersion = 3;
+    next.packsOpened = typeof raw.packsOpened === 'number' ? raw.packsOpened : 0;
+    next.wins = typeof raw.wins === 'number' ? raw.wins : 0;
+    next.playedFaces = Array.isArray(raw.playedFaces) ? raw.playedFaces as string[] : [];
+  }
+  if (raw.schemaVersion !== 2 && raw.schemaVersion !== 3) {
     next.collection = starterCollection();
     next.deck = STARTER.slice();
     next.dust = typeof raw.dust === 'number' ? raw.dust : 0;

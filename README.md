@@ -17,7 +17,7 @@ npm run build
 
 Il regolamento è in `GAME_DESIGN.md`. Il piano e le fasi sono in `IMPLEMENTATION_PLAN.md`.
 
-Una partita: scegli una carta, una colonna della tua fila e se muovere la candela. L'avversario sceglie insieme a te. Vince chi arriva a 3 stelle, oppure chi ne ha di più quando la cera finisce.
+Una partita: scegli una carta, una colonna della tua fila e se muovere la candela. L'avversario sceglie insieme a te. Vince chi arriva a 3 stelle, oppure chi ne ha di più quando la cera finisce. Se le stelle sono pari, last light riaccende la candela per un ultimo giro.
 
 Play apre Tonight: tre duelli, tavoli che si sbloccano vincendo. Quick Duel è una partita sola. Deck costruisce il mazzo da 15. Packs apre buste con Star Dust guadagnato. Lo shop è Coming Soon.
 

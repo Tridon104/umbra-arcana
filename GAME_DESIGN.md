@@ -18,7 +18,7 @@ La candela sta nelle colonne 2, 3 o 4. Illumina la propria colonna e le due vici
 | 3 | 2–4 | 1 e 5 |
 | 4 | 3–5 | 1–2 |
 
-I due lati condividono la stessa luce. Si parte dalla colonna 3. La specifica propone 7 tacche; in prova quelle bastavano a circa tre round e troppi duelli finivano pari. Il valore in uso è 11, sempre in `config.ts`.
+I due lati condividono la stessa luce. Si parte dalla colonna 3. La specifica propone 7 tacche; in prova quelle bastavano a circa tre round e troppi duelli finivano pari. Il valore in uso è 11, sempre in `config.ts`. Se la cera finisce e le stelle sono pari, last light riaccende 2 tacche. Un secondo pari è un pareggio.
 
 Ogni creatura ha un effetto Light e un effetto Shadow. Non ha attacco né vita. L'effetto si decide quando la carta viene giocata, dopo lo spostamento simultaneo della candela, e resta quello anche se la luce cambia dopo. Le creature già in tavola contano per l'anomalia, ma non riattivano l'effetto, salvo regola scritta sulla carta.
 

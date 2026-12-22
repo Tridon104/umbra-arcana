@@ -58,6 +58,7 @@ export type GameEvent =
   | { type: 'SCORE'; anomaly: AnomalyId; scores: [number, number]; why: [string, string]; inverted: boolean }
   | { type: 'STAR'; side: Side | null }
   | { type: 'WAX'; wax: number; reason: string }
+  | { type: 'LAST_LIGHT'; wax: number }
   | { type: 'END'; outcome: Outcome; stars: [number, number] };
 
 export type Outcome = 'win' | 'loss' | 'draw';
@@ -89,6 +90,8 @@ export interface MatchState {
   seen: [CardId[], CardId[]];
   lastRound: GameEvent[];
   movedByRival: number[];
+  /** One extra round after a tied wax-out, so a close night can still find a winner. */
+  lastLight: boolean;
 }
 
 export const emptyPlan = (): Plan => ({

@@ -71,6 +71,7 @@ export function createMatch(seed: number, decks: [CardId[], CardId[]] = [STARTER
     seen: [[], []],
     lastRound: [],
     movedByRival: [],
+    lastLight: false,
   };
   note(state, { type: 'ANOMALY', id: state.anomaly, round: 1 });
   return state;
@@ -515,6 +516,12 @@ function finishCheck(state: MatchState): Outcome | null {
   if (state.wax > 0) return null;
   if (state.stars[0] > state.stars[1]) return 'win';
   if (state.stars[1] > state.stars[0]) return 'loss';
+  if (!state.lastLight) {
+    state.lastLight = true;
+    state.wax = RULES.lastLightWax;
+    note(state, { type: 'LAST_LIGHT', wax: state.wax });
+    return null;
+  }
   return 'draw';
 }
 

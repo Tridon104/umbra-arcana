@@ -7,7 +7,8 @@ import { foeOf, type FoeId } from './foes.ts';
 import { CHAPTERS } from './story.ts';
 import { Match, type DuelResult } from './duel.ts';
 import * as screens from './screens.ts';
-import { claimMission, deckError, finishPack, grantDuel, markMission, openPack, unlockNext } from './progress.ts';
+import { bumpMission, claimMission, deckError, finishPack, grantDuel, markMission, openPack, setMissionProgress, tonightOmen, unlockNext } from './progress.ts';
+import { CARD_IDS } from './rules/cards.ts';
 import { save, settings } from './settings.ts';
 import { RULES } from './rules/config.ts';
 import { STARTER, type CardId, type Rarity } from './rules/cards.ts';
@@ -23,6 +24,10 @@ let deckFilter: 'all' | Rarity = 'all';
 let deckQuery = '';
 let lastFoe: FoeId = 'cheddar';
 let lastQuick = false;
+let packCracks = 0;
+let packFlipped: boolean[] = [];
+let girlTaps = 0;
+let shopKnocks = 0;
 
 function fit() {
   scale = Math.min(innerWidth / 1920, innerHeight / 1080);
@@ -78,12 +83,39 @@ function overlay(html: string) {
   });
 }
 
-function noteMissions(result: DuelResult) {
+function noteMissions(result: DuelResult, foeId: FoeId) {
+  if (result.tookStar) markMission('first-star');
+  if (result.outcome === 'win') {
+    markMission('first-win');
+    markMission(`beat-${foeId}` as 'beat-cheddar');
+  }
+  if (result.voluntary) bumpMission('candle-hand', result.voluntary);
+  if (result.playedLight && !settings.playedFaces.includes('light')) save({ playedFaces: [...settings.playedFaces, 'light'] });
+  if (result.playedShadow && !settings.playedFaces.includes('shadow')) save({ playedFaces: [...settings.playedFaces, 'shadow'] });
+  setMissionProgress('two-faces', settings.playedFaces.length);
+  for (const anomaly of result.starAnomalies) {
+    if (anomaly === 'moonwalk' || anomaly === 'spotlight' || anomaly === 'center' || anomaly === 'edges' || anomaly === 'company' || anomaly === 'pair') {
+      markMission(anomaly);
+    }
+  }
   if (result.outcome === 'win' && result.voluntary === 0) markMission('lights-out');
   if (result.cheese) markMission('cheese');
   if (result.lastDrop) markMission('last-drop');
   if (result.wrongPlace) markMission('wrong-place');
   if (result.vialStar) markMission('friendly-fire');
+  if (result.sealed) markMission('seal-break');
+  if (result.inverted) markMission('invert');
+  if (result.bogCheese) markMission('bog-cheese');
+  setMissionProgress('full-shelf', CARD_IDS.filter(id => (settings.collection[id] ?? 0) > 0).length);
+}
+
+function omenBonus(result: DuelResult) {
+  const omen = tonightOmen(settings.nights);
+  if (omen.id === 'thrift' && result.outcome === 'win' && result.voluntary === 0) return 2;
+  if (omen.id === 'crowd' && result.starAnomalies.includes('company')) return 2;
+  if (omen.id === 'edge' && result.starAnomalies.includes('edges')) return 2;
+  if (omen.id === 'pair' && result.starAnomalies.includes('pair')) return 2;
+  return 0;
 }
 
 async function sit(foeId: FoeId, quick: boolean) {
@@ -103,7 +135,9 @@ async function sit(foeId: FoeId, quick: boolean) {
   const before = settings.dust;
   const first = settings.played === 0;
   grantDuel(result.outcome === 'win');
-  noteMissions(result);
+  const bonus = omenBonus(result);
+  if (bonus) save({ dust: settings.dust + bonus });
+  noteMissions(result, foeId);
   if (result.outcome === 'win') {
     unlockNext(foeId);
     sound('win');
@@ -139,12 +173,13 @@ async function night() {
     if (result.outcome === 'win') won += 1;
   }
   save({ nights: settings.nights + 1, dawns: settings.dawns + (won === RULES.nightDuels ? 1 : 0) });
+  if (won === RULES.nightDuels) markMission('night-sweep');
   show('night-end', screens.nightOver(won));
 }
 
 function found(id: string, text: string) {
   if (!settings.secrets.includes(id)) save({ secrets: [...settings.secrets, id], eggs: [...settings.eggs, id] });
-  if (id === 'watching') markMission('watching');
+  if (id === 'watching' || id === 'girl-goggles' || id === 'empty-shelf') markMission(id);
   const note = element(`<div class="egg">${text}</div>`);
   stage.append(note);
   sound('caught');
@@ -164,7 +199,13 @@ const ACTIONS: Record<string, () => void> = {
   rematch: () => { closeOverlay?.(); void sit(lastFoe, lastQuick); },
   tonight: () => { closeOverlay?.(); void night(); },
   book: () => show('book', screens.book()),
-  packs: () => show('packs', screens.packs()),
+  packs: () => {
+    if (settings.pendingPack && !packFlipped.length) {
+      packCracks = 3;
+      packFlipped = settings.pendingPack.map(() => false);
+    }
+    show('packs', screens.packs({ cracks: packCracks, flipped: packFlipped }));
+  },
   shop: () => show('shop', screens.shop()),
   deck: () => refreshDeck(),
   settings: () => show('settings', screens.options()),
@@ -174,8 +215,19 @@ const ACTIONS: Record<string, () => void> = {
   close: () => closeOverlay?.(),
   fullscreen: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => sound('closed')),
   'save-deck': () => { if (!deckError()) save(); refreshDeck(); },
-  'open-pack': () => { openPack(Date.now() % 100000); show('packs', screens.packs()); },
-  'finish-pack': () => { finishPack(); show('packs', screens.packs()); },
+  'open-pack': () => {
+    const cards = openPack(Date.now() % 100000);
+    if (!cards) { sound('closed'); return; }
+    packCracks = 0;
+    packFlipped = cards.map(() => false);
+    show('packs', screens.packs({ cracks: packCracks, flipped: packFlipped }));
+  },
+  'crack-seal': () => {
+    packCracks = Math.min(3, packCracks + 1);
+    sound(packCracks === 3 ? 'caught' : 'place');
+    show('packs', screens.packs({ cracks: packCracks, flipped: packFlipped }));
+  },
+  'finish-pack': () => { finishPack(); packCracks = 0; packFlipped = []; show('packs', screens.packs()); },
 };
 
 stage.addEventListener('click', e => {
@@ -203,6 +255,25 @@ stage.addEventListener('click', e => {
     const at = settings.deck.lastIndexOf(id);
     if (at >= 0) settings.deck.splice(at, 1);
     refreshDeck();
+    return;
+  }
+  const flip = hit.closest<HTMLElement>('[data-flip]');
+  if (flip?.dataset.flip) {
+    const i = Number(flip.dataset.flip);
+    packFlipped[i] = true;
+    sound('draw');
+    show('packs', screens.packs({ cracks: packCracks, flipped: packFlipped }));
+    return;
+  }
+  if (hit.closest('[data-shop-knock]')) {
+    shopKnocks += 1;
+    sound('click');
+    if (shopKnocks >= 7) found('empty-shelf', 'Someone knocks back. Once. Then the shop is quiet again.');
+    return;
+  }
+  if (hit.closest('.match .girl')) {
+    girlTaps += 1;
+    if (girlTaps === 3) found('girl-goggles', 'She is not watching the cards. She is watching the empty chair.');
     return;
   }
   const claim = hit.closest<HTMLElement>('[data-claim]');
