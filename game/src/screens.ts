@@ -20,7 +20,9 @@ const SIGNS: [string, string, number, number, number, number][] = [
 const back = (title: string, size = 84) => `<button class="title" data-do="menu" style="font-size:${size}px">${ARROW}${title}</button>`;
 
 export const menu = () => `
-  <img class="fill" src="art/menu.webp" alt="Umbra Arcana. Mister Smoke holds out a hand of cards on the observatory roof.">
+  <img class="fill" src="art/menu-clean.webp" alt="Umbra Arcana. Mister Smoke holds out a hand of cards on the observatory roof.">
+  <div class="menu-glow" aria-hidden="true"></div>
+  <div class="menu-motes" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${480 + (i * 193) % 1370}px;--y:${110 + (i * 127) % 810}px;--delay:${-i * .71}s;--duration:${6 + i % 5}s"></i>`).join('')}</div>
   ${SIGNS.map(([action, name, left, top, w, h]) => `<button class="painted-sign" data-do="${action}" aria-label="${name}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px"><img class="hole" src="art/hole-${action}.webp" alt=""><img class="face" src="art/sign-${action}.webp" alt=""></button>`).join('')}
   ${sign('Notebook', 'teal', 'book', 'left:1560px;top:930px;width:260px;height:90px', 46, 1)}
   <p class="dust-chip">${settings.dust} Star Dust</p>`;
@@ -69,7 +71,7 @@ export const leaving = () => `
 const escapeText = (value: string) => value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
 export const deck = (filter: 'all' | Rarity = 'all', query = '', draft = settings.deck) => {
-  const ids = CARD_IDS.filter(id => (filter === 'all' || CARDS[id].rarity === filter) && CARDS[id].name.toLowerCase().includes(query.toLowerCase()));
+  const ids = CARD_IDS;
   const used = (id: CardId) => draft.filter(card => card === id).length;
   const problem = deckError(draft);
   return `
@@ -83,13 +85,14 @@ export const deck = (filter: 'all' | Rarity = 'all', query = '', draft = setting
     <input data-search value="${escapeText(query)}" placeholder="Search" aria-label="Search cards">
   </div>
   <p class="deck-hint">Click a card to add a copy. Save applies changes; Back discards them.</p>
-  <div class="abs grid deck-grid">${ids.map(id => `<button class="deck-pick" data-add="${id}" ${draft.length >= RULES.deckSize || used(id) >= Math.min(owned(id), RULES.maxCopies) ? 'disabled' : ''} aria-label="Add ${CARDS[id].name}">${faceCardHTML(id, 220)}<span>${used(id)} in deck · ${owned(id)} owned</span></button>`).join('') || '<p class="note">No card matches.</p>'}</div>
+  <div class="abs grid deck-grid">${ids.map(id => `<button class="deck-pick" data-add="${id}" ${(filter !== 'all' && CARDS[id].rarity !== filter) || !CARDS[id].name.toLowerCase().includes(query.toLowerCase()) ? 'hidden' : ''} ${draft.length >= RULES.deckSize || used(id) >= Math.min(owned(id), RULES.maxCopies) ? 'disabled' : ''} aria-label="Add ${CARDS[id].name}">${faceCardHTML(id, 220, true)}<span class="deck-count">${used(id)} in deck · ${owned(id)} owned</span></button>`).join('') }<p class="note deck-empty" ${ids.some(id => (filter === 'all' || CARDS[id].rarity === filter) && CARDS[id].name.toLowerCase().includes(query.toLowerCase())) ? 'hidden' : ''}>No card matches.</p></div>
   <div class="abs side">
     <h1 style="font-size:64px">Night Shift</h1>
-    <p>${draft.length} of 15 cards. ${problem ?? 'Ready to play.'}</p>
+    <p class="deck-status">${draft.length} of ${RULES.deckSize} cards. ${problem ?? 'Ready to play.'}</p>
     <p class="side-hint">Click a name to remove one copy.</p>
     <div class="deck-list">${CARD_IDS.filter(id => used(id)).map(id => `<button class="deck-row" data-remove="${id}">${stripHTML(id, owned(id), used(id))}</button>`).join('')}</div>
-    ${problem ? '<p class="deck-invalid">Complete the deck to save.</p>' : sign('Save', 'orange', 'save-deck', 'position:absolute;left:175px;bottom:36px;width:280px;height:88px', 48, -0.6)}
+    <p class="deck-invalid" ${problem ? '' : 'hidden'}>Complete the deck to save.</p>
+    ${sign('Save', 'orange', 'save-deck', 'position:absolute;left:175px;bottom:36px;width:280px;height:88px', 48, -0.6).replace('<button', `<button ${problem ? 'hidden disabled' : ''}`)}
   </div>`;
 };
 

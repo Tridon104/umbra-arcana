@@ -9,6 +9,10 @@ const CROP: Partial<Record<CardId, { frame: string; strip: number }>> = {
   jelly: { frame: 'scale(1.1) translateX(-6%)', strip: -30 },
   diver: { frame: 'scale(1.05)', strip: -40 },
   smoke: { frame: 'scale(1.06)', strip: -58 },
+  moth: { frame: 'scale(1)', strip: -42 },
+  crow: { frame: 'scale(1)', strip: -42 },
+  sleepwalker: { frame: 'scale(1)', strip: -42 },
+  clock: { frame: 'scale(1)', strip: -42 },
 };
 
 const DRAWN: Partial<Record<CardId, string>> = {
@@ -52,9 +56,9 @@ const DRAWN: Partial<Record<CardId, string>> = {
 const ATOM = '<svg class="atom" viewBox="0 0 100 100" fill="none" stroke="#8d7bb8" stroke-width="2.6"><ellipse cx="50" cy="50" rx="46" ry="17"/><ellipse cx="50" cy="50" rx="46" ry="17" transform="rotate(60 50 50)"/><ellipse cx="50" cy="50" rx="46" ry="17" transform="rotate(120 50 50)"/><circle cx="50" cy="50" r="5" fill="#8d7bb8"/></svg>';
 export const ARROW = '<svg class="arrow" viewBox="0 0 62 52"><path d="M27 3 4 26 27 49M5 26H59" fill="none" stroke="#efe5cf" stroke-width="10"/></svg>';
 
-function art(id: CardId) {
+function art(id: CardId, lazy = false) {
   const crop = CROP[id];
-  if (crop) return `<img src="art/${id}.webp" alt="" draggable="false" style="transform:${crop.frame}">`;
+  if (crop) return `<img src="art/${id}.webp" alt="" decoding="async" ${lazy ? 'loading="lazy"' : ''} draggable="false" style="transform:${crop.frame}">`;
   return DRAWN[id] ?? `<div class="sketch"><b>${CARDS[id].name}</b></div>`;
 }
 
@@ -74,10 +78,10 @@ export function cardHTML(id: CardId, w: number, face: Face | null = null) {
 }
 
 /** Hand and collection cards keep the painted frame: picture, name, rarity. */
-export function faceCardHTML(id: CardId, w: number) {
+export function faceCardHTML(id: CardId, w: number, lazy = false) {
   const c = CARDS[id];
   return `<div class="card face-card${c.kind === 'action' ? ' spell' : ''}" style="--w:${w}px">
-    <div class="art">${art(id)}</div>
+    <div class="art">${art(id, lazy)}</div>
     <div class="foot"><div class="name">${c.name}</div><div class="pips" aria-label="${c.rarity}">${'<i></i>'.repeat(RARITY_PIPS[c.rarity])}</div></div>
   </div>`;
 }
@@ -104,7 +108,7 @@ export function backHTML(w: number) {
 }
 
 export const stripHTML = (id: CardId, owned: number, used: number) =>
-  `<div class="row"><span class="strip">${CROP[id] ? `<img src="art/${id}.webp" alt="" style="top:${CROP[id]!.strip}px">` : `<i class="sketch-dot drawn-dot">${DRAWN[id] ?? ''}</i>`}</span><span>${CARDS[id].name}</span><span class="x">${used}/${owned}</span></div>`;
+  `<div class="row"><span class="strip">${CROP[id] ? `<img src="art/${id}.webp" alt="" decoding="async" loading="lazy">` : `<i class="sketch-dot drawn-dot">${DRAWN[id] ?? ''}</i>`}</span><span>${CARDS[id].name}</span><span class="x">${used}/${owned}</span></div>`;
 
 export const sign = (text: string, color: string, action: string, box: string, size: number, tilt = 0) =>
   `<button class="sign" data-do="${action}" style="--c:var(--${color});--tilt:${tilt}deg;font-size:${size}px;${box}"><span>${text}</span></button>`;
@@ -115,16 +119,13 @@ export function element(html: string) {
   return t.content.firstElementChild as HTMLElement;
 }
 
-const ART = ['bogeye', 'imp', 'cheddar', 'vial', 'toad', 'jelly', 'diver', 'smoke', 'table', 'waiting', 'victory', 'defeat', 'mister-idle', 'girl', 'candle', 'saucer', 'hat-flame',
-  'cheddar-idle', 'imp-idle', 'toad-idle', 'diver-idle', 'smoke-idle'];
-const kept: HTMLImageElement[] = [];
-
+const loaded = new Map<string, Promise<void | undefined>>();
 export function loadImage(name: string) {
+  const cached = loaded.get(name);
+  if (cached) return cached;
   const img = new Image();
   img.src = `art/${name}.webp`;
-  kept.push(img);
-  return img.decode().catch(() => undefined);
+  const ready = img.decode().catch(() => undefined);
+  loaded.set(name, ready);
+  return ready;
 }
-
-let all: Promise<unknown> | undefined;
-export const loadArt = () => (all ??= Promise.all(ART.map(loadImage)));

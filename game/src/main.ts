@@ -2,17 +2,20 @@ import '@fontsource/londrina-solid/300.css';
 import '@fontsource/londrina-solid/400.css';
 import '@fontsource/londrina-solid/900.css';
 import './style.css';
+import './arena.css';
 import { applyVolumes, setGloom, sound, wake } from './audio.ts';
 import { foeOf, type FoeId } from './foes.ts';
 import { CHAPTERS } from './story.ts';
 import { Match, type DuelResult } from './duel.ts';
 import * as screens from './screens.ts';
 import { MISSIONS, bumpMission, claimMission, deckError, finishPack, grantDuel, markMission, openPack, setMissionProgress, tonightOmen, unlockNext } from './progress.ts';
-import { CARD_IDS } from './rules/cards.ts';
+import { CARD_IDS, CARDS } from './rules/cards.ts';
 import { save, settings } from './settings.ts';
 import { RULES } from './rules/config.ts';
+import { createMatch } from './rules/engine.ts';
+import { decksFor } from './rules/rivals.ts';
 import { STARTER, type CardId, type Rarity } from './rules/cards.ts';
-import { element, loadArt, loadImage } from './ui.ts';
+import { element, loadImage, stripHTML } from './ui.ts';
 
 const stage = document.getElementById('stage')!;
 let scale = 1;
@@ -142,10 +145,17 @@ async function sit(foeId: FoeId, quick: boolean) {
   const foe = foeOf(foeId);
   show('waiting', screens.waiting(foe.name));
   const v = visit;
-  await Promise.all([loadArt(), pause(900)]);
+  await Promise.race([Promise.all([loadImage('arena'), loadImage(`${foe.id}-idle`)]), pause(350)]);
   if (visit !== v) return null;
   const screen = show('match');
-  const seed = (Date.now() % 100000) + settings.played * 17;
+  let seed = (Date.now() % 100000) + settings.played * 17;
+  if (!settings.knowsRules) {
+    const decks = decksFor(foeId, settings.deck);
+    for (let i = 0; i < 250; i++) {
+      const sample = createMatch(seed + i, decks);
+      if (sample.anomaly === "spotlight" && sample.hands[0].some(c => c.id === "bogeye" || c.id === "diver")) { seed += i; break; }
+    }
+  }
   save({ lastSeed: seed });
   const current = match = new Match(screen, foe, seed);
   const result = await current.run();
@@ -222,7 +232,25 @@ function found(id: string, text: string) {
 let hatTaps = 0;
 
 function refreshDeck() {
-  show('deck', screens.deck(deckFilter, deckQuery, deckDraft));
+  const screen = stage.querySelector<HTMLElement>('.deck');
+  if (!screen) { show('deck', screens.deck(deckFilter, deckQuery, deckDraft)); return; }
+  const used = (id: CardId) => deckDraft.filter(card => card === id).length;
+  const problem = deckError(deckDraft);
+  let visible = 0;
+  for (const button of screen.querySelectorAll<HTMLButtonElement>('[data-add]')) {
+    const id = button.dataset.add as CardId, count = used(id), owned = settings.collection[id] ?? 0;
+    button.hidden = (deckFilter !== 'all' && CARDS[id].rarity !== deckFilter) || !CARDS[id].name.toLowerCase().includes(deckQuery.toLowerCase());
+    if (!button.hidden) visible++;
+    button.disabled = deckDraft.length >= RULES.deckSize || count >= Math.min(owned, RULES.maxCopies);
+    button.querySelector('.deck-count')!.textContent = `${count} in deck · ${owned} owned`;
+  }
+  screen.querySelector<HTMLElement>('.deck-empty')!.hidden = visible > 0;
+  screen.querySelectorAll<HTMLElement>('[data-filter]').forEach(btn => btn.classList.toggle('on', btn.dataset.filter === deckFilter));
+  screen.querySelector('.deck-status')!.textContent = `${deckDraft.length} of ${RULES.deckSize} cards. ${problem ?? 'Ready to play.'}`;
+  screen.querySelector('.deck-list')!.innerHTML = CARD_IDS.filter(id => used(id)).map(id => `<button class="deck-row" data-remove="${id}">${stripHTML(id, settings.collection[id] ?? 0, used(id))}</button>`).join('');
+  screen.querySelector<HTMLElement>('.deck-invalid')!.hidden = !problem;
+  const saveButton = screen.querySelector<HTMLButtonElement>('[data-do=save-deck]')!;
+  saveButton.hidden = saveButton.disabled = !!problem;
 }
 
 const ACTIONS: Record<string, () => void> = {
@@ -334,11 +362,7 @@ stage.addEventListener('input', e => {
   const input = e.target as HTMLInputElement;
   if (input.dataset.search !== undefined) {
     deckQuery = input.value;
-    const caret = input.selectionStart ?? deckQuery.length;
     refreshDeck();
-    const next = stage.querySelector<HTMLInputElement>('[data-search]');
-    next?.focus();
-    next?.setSelectionRange(caret, caret);
     return;
   }
   const key = input.dataset.set as 'master' | 'music' | 'cards' | 'wind' | undefined;
@@ -366,6 +390,4 @@ stage.addEventListener('dragstart', e => e.preventDefault());
 
 if (settings.deck.length !== RULES.deckSize) save({ deck: STARTER.slice() });
 
-await Promise.all([loadImage('menu'), document.fonts.load('900 20px "Londrina Solid"'), document.fonts.load('400 20px "Londrina Solid"')]);
 menu();
-void loadArt();

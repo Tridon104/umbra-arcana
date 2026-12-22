@@ -30,9 +30,12 @@ function rand(state: MatchState) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
+const observers = new WeakMap<MatchState, (state: MatchState, event: GameEvent) => void>();
+
 function note(state: MatchState, event: GameEvent) {
   state.log.push(event);
   state.lastRound.push(event);
+  observers.get(state)?.(state, event);
 }
 
 function takeDeck(ids: CardId[], startUid: number) {
@@ -536,7 +539,13 @@ function finishCheck(state: MatchState): Outcome | null {
   return 'draw';
 }
 
-export function resolveRound(state: MatchState, plans: [Plan, Plan]) {
+export function resolveRound(state: MatchState, plans: [Plan, Plan], observe?: (state: MatchState, event: GameEvent) => void) {
+  if (observe) observers.set(state, observe);
+  try { return resolveRoundInternal(state, plans); }
+  finally { if (observe) observers.delete(state); }
+}
+
+function resolveRoundInternal(state: MatchState, plans: [Plan, Plan]) {
   const errors = [planError(state, 0, plans[0]), planError(state, 1, plans[1])];
   if (errors[0] || errors[1]) throw new Error(errors[0] ?? errors[1] ?? 'Illegal plan');
   state.lastRound = [];
