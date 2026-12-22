@@ -1,21 +1,93 @@
-export interface Settings { music: number; cards: number; wind: number; knowsRules: boolean; played: number; nights: number; dawns: number; stars: string[]; eggs: string[]; read: number }
+import { CARD_IDS, STARTER, type CardId } from './rules/cards.ts';
+
+export interface MissionState { progress: number; done: boolean; claimed: boolean }
+
+export interface Settings {
+  schemaVersion: number;
+  music: number;
+  cards: number;
+  wind: number;
+  master: number;
+  reducedMotion: boolean;
+  skipAnim: boolean;
+  readable: boolean;
+  knowsRules: boolean;
+  tutorialDone: boolean;
+  played: number;
+  nights: number;
+  dawns: number;
+  stars: string[];
+  eggs: string[];
+  read: number;
+  dust: number;
+  collection: Partial<Record<CardId, number>>;
+  deck: CardId[];
+  missions: Record<string, MissionState>;
+  secrets: string[];
+  unlocked: string[];
+  pendingPack: CardId[] | null;
+  freePack: boolean;
+  lastSeed: number;
+}
 
 const KEY = 'umbra-arcana';
-const DEFAULTS: Settings = { music: 70, cards: 85, wind: 40, knowsRules: false, played: 0, nights: 0, dawns: 0, stars: [], eggs: [], read: 0 };
+const BACKUP = 'umbra-arcana-v1';
+
+function starterCollection(): Partial<Record<CardId, number>> {
+  const owned: Partial<Record<CardId, number>> = {};
+  for (const id of CARD_IDS) owned[id] = STARTER.filter(card => card === id).length;
+  return owned;
+}
+
+const DEFAULTS: Settings = {
+  schemaVersion: 2,
+  music: 70, cards: 85, wind: 40, master: 80,
+  reducedMotion: false, skipAnim: false, readable: false,
+  knowsRules: false, tutorialDone: false,
+  played: 0, nights: 0, dawns: 0, stars: [], eggs: [], read: 0,
+  dust: 0, collection: starterCollection(), deck: STARTER.slice(),
+  missions: {}, secrets: [], unlocked: ['cheddar'],
+  pendingPack: null, freePack: false, lastSeed: 1,
+};
+
+function migrate(raw: Record<string, unknown>): Settings {
+  const next = { ...DEFAULTS, ...raw } as Settings;
+  if (raw.schemaVersion !== 2) {
+    next.schemaVersion = 2;
+    next.collection = starterCollection();
+    next.deck = STARTER.slice();
+    next.dust = typeof raw.dust === 'number' ? raw.dust : 0;
+    next.unlocked = Array.isArray(raw.stars) && raw.stars.length ? ['cheddar', 'imp', 'toad', 'diver', 'smoke'] : ['cheddar'];
+    next.missions = {};
+    next.secrets = Array.isArray(raw.eggs) ? raw.eggs as string[] : [];
+    next.pendingPack = null;
+    next.tutorialDone = false;
+  }
+  if (!Array.isArray(next.deck) || next.deck.length !== 15) next.deck = STARTER.slice();
+  if (!next.collection || typeof next.collection !== 'object') next.collection = starterCollection();
+  if (!Array.isArray(next.unlocked) || !next.unlocked.length) next.unlocked = ['cheddar'];
+  return next;
+}
 
 function load(): Settings {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    const text = localStorage.getItem(KEY);
+    if (!text) return { ...DEFAULTS, collection: starterCollection(), deck: STARTER.slice() };
+    const raw = JSON.parse(text) as Record<string, unknown>;
+    if (raw.schemaVersion !== 2 && !localStorage.getItem(BACKUP)) localStorage.setItem(BACKUP, text);
+    return migrate(raw);
   } catch {
-    return { ...DEFAULTS };
+    return { ...DEFAULTS, collection: starterCollection(), deck: STARTER.slice() };
   }
 }
 
 export const settings = load();
 
-export function save(change: Partial<Settings>) {
+export function save(change: Partial<Settings> = {}) {
   Object.assign(settings, change);
   try {
     localStorage.setItem(KEY, JSON.stringify(settings));
-  } catch { /* private windows may refuse storage: the settings then last until the tab closes */ }
+  } catch { /* private windows may refuse storage */ }
 }
+
+save();

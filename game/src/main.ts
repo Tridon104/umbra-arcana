@@ -3,19 +3,26 @@ import '@fontsource/londrina-solid/400.css';
 import '@fontsource/londrina-solid/900.css';
 import './style.css';
 import { applyVolumes, setGloom, sound, wake } from './audio.ts';
-import { SMOKE, YOU } from './game.ts';
-import { FOES } from './foes.ts';
-import { CHAPTERS, chapterFor } from './story.ts';
-import { Match } from './match.ts';
+import { foeOf, type FoeId } from './foes.ts';
+import { CHAPTERS } from './story.ts';
+import { Match, type DuelResult } from './duel.ts';
 import * as screens from './screens.ts';
+import { claimMission, deckError, finishPack, grantDuel, markMission, openPack, unlockNext } from './progress.ts';
 import { save, settings } from './settings.ts';
+import { RULES } from './rules/config.ts';
+import { STARTER, type CardId, type Rarity } from './rules/cards.ts';
 import { element, loadArt, loadImage } from './ui.ts';
 
 const stage = document.getElementById('stage')!;
 let scale = 1;
 let match: Match | null = null;
-/** Goes up on every change of screen, so a slow screen knows it is no longer wanted. */
 let visit = 0;
+let nightId = 0;
+let closeOverlay: (() => void) | null = null;
+let deckFilter: 'all' | Rarity = 'all';
+let deckQuery = '';
+let lastFoe: FoeId = 'cheddar';
+let lastQuick = false;
 
 function fit() {
   scale = Math.min(innerWidth / 1920, innerHeight / 1080);
@@ -42,7 +49,6 @@ function menu() {
 
 const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
 
-/** Resolves when the player presses the button with this action. */
 function pressed(action: string) {
   return new Promise<void>(done => {
     const on = (e: Event) => {
@@ -63,58 +69,6 @@ async function story(chapter: number) {
   save({ read: Math.max(settings.read, chapter + 1) });
 }
 
-const LINES_BETWEEN = ['The candle is shorter at the next table.', 'Nobody here plays the same way twice. Except the Diver.', 'Keep your matches. You will want them later.', 'He is watching from the bar. He always is.'];
-
-async function night() {
-  const mine = ++nightId;
-  if (settings.read < 1 && settings.nights === 0) await story(0);
-  if (nightId !== mine) return;
-  let losses = 0, table = 0;
-  const wonTonight: string[] = [];
-  while (table < FOES.length && losses < 3) {
-    const foe = FOES[table];
-    show('night', screens.nightMap(table, settings.stars, losses, table === 0 ? 'Five tables. Three chances. One candle, getting shorter.' : LINES_BETWEEN[table % LINES_BETWEEN.length]));
-    await pressed('sit');
-    if (nightId !== mine) return;
-    show('waiting', screens.waiting(foe.name));
-    const v = visit;
-    await Promise.all([loadArt(), pause(1600)]);
-    if (visit !== v) return;
-    const screen = show('match');
-    const current = match = new Match(screen, () => scale, (settings.played + table) % 2 === 0 ? YOU : SMOKE, foe);
-    const result = await current.run();
-    if (!result || match !== current) return;
-    save({ played: settings.played + 1 });
-    const won = result.winner === YOU;
-    if (won) {
-      wonTonight.push(foe.id);
-      if (!settings.stars.includes(foe.id)) save({ stars: [...settings.stars, foe.id] });
-      sound('win');
-    } else { losses++; sound('lose'); }
-    table++;
-    if (table < FOES.length && losses < 3) {
-      await overlay(screens.tableResult(foe, won, settings.stars.length, won ? foe.lines.lose[0] : foe.lines.win[0]));
-      if (nightId !== mine) return;
-    }
-  }
-  const dawn = losses < 3;
-  save({ nights: settings.nights + 1, dawns: settings.dawns + (dawn ? 1 : 0) });
-  setGloom(dawn ? 0 : 0.7);
-  show('night-end', screens.nightOver(dawn, wonTonight.length, settings.nights));
-  sound(dawn ? 'win' : 'lose');
-  const chapter = chapterFor(settings.nights, settings.dawns);
-  if (chapter > settings.read) {
-    await pause(2600);
-    if (nightId !== mine || !stage.querySelector('.night-end')) return;
-    await story(chapter);
-    if (nightId === mine + 0 && !match) show('night-end', screens.nightOver(dawn, wonTonight.length, settings.nights));
-  }
-}
-
-let nightId = 0;
-
-let closeOverlay: (() => void) | null = null;
-
 function overlay(html: string) {
   return new Promise<void>(done => {
     const el = element(html);
@@ -124,68 +78,165 @@ function overlay(html: string) {
   });
 }
 
-const openRules = (button = 'Got it') => overlay(screens.rules(button));
+function noteMissions(result: DuelResult) {
+  if (result.outcome === 'win' && result.voluntary === 0) markMission('lights-out');
+  if (result.cheese) markMission('cheese');
+  if (result.lastDrop) markMission('last-drop');
+  if (result.wrongPlace) markMission('wrong-place');
+  if (result.vialStar) markMission('friendly-fire');
+}
 
-function closed(text: string, y: number) {
-  const el = stage.querySelector<HTMLElement>('.closed')!;
-  el.textContent = text;
-  el.style.top = `${y}px`;
-  el.hidden = false;
-  el.getAnimations().forEach(a => a.cancel());
-  el.animate([{ opacity: 0, transform: 'translateX(-24px) rotate(-3deg)' }, { opacity: 1, transform: 'rotate(-2deg)', offset: 0.08 }, { opacity: 1, transform: 'rotate(-2deg)', offset: 0.88 }, { opacity: 0, transform: 'rotate(-2deg)' }], 2200).onfinish = () => { el.hidden = true; };
-  sound('closed');
+async function sit(foeId: FoeId, quick: boolean) {
+  lastFoe = foeId;
+  lastQuick = quick;
+  const foe = foeOf(foeId);
+  show('waiting', screens.waiting(foe.name));
+  const v = visit;
+  await Promise.all([loadArt(), pause(900)]);
+  if (visit !== v) return null;
+  const screen = show('match');
+  const seed = (Date.now() % 100000) + settings.played * 17;
+  save({ lastSeed: seed });
+  const current = match = new Match(screen, foe, seed);
+  const result = await current.run();
+  if (!result || match !== current) return null;
+  const before = settings.dust;
+  const first = settings.played === 0;
+  grantDuel(result.outcome === 'win');
+  noteMissions(result);
+  if (result.outcome === 'win') {
+    unlockNext(foeId);
+    sound('win');
+  } else sound('lose');
+  if (first) save({ tutorialDone: true, freePack: true });
+  await overlay(screens.duelResult(foe, result, settings.dust - before));
+  return result;
+}
+
+async function night() {
+  const mine = ++nightId;
+  if (settings.read < 1 && settings.nights === 0) await story(0);
+  if (nightId !== mine) return;
+  let played = 0;
+  let won = 0;
+  while (played < RULES.nightDuels) {
+    show('night', screens.nightMap(played, played === 0 ? 'Three duels. The candle is full again at every table.' : 'Pick the next table.'));
+    const foeId = await new Promise<FoeId | null>(done => {
+      const on = (e: Event) => {
+        const seat = (e.target as Element).closest<HTMLElement>('[data-seat]');
+        const leave = (e.target as Element).closest('[data-do=menu]');
+        if (!seat && !leave) return;
+        stage.removeEventListener('click', on);
+        done(seat?.dataset.seat as FoeId | undefined ?? null);
+      };
+      stage.addEventListener('click', on);
+    });
+    if (nightId !== mine || !foeId) return;
+    const result = await sit(foeId, false);
+    if (nightId !== mine) return;
+    if (!result) return;
+    played += 1;
+    if (result.outcome === 'win') won += 1;
+  }
+  save({ nights: settings.nights + 1, dawns: settings.dawns + (won === RULES.nightDuels ? 1 : 0) });
+  show('night-end', screens.nightOver(won));
 }
 
 function found(id: string, text: string) {
-  if (!settings.eggs.includes(id)) save({ eggs: [...settings.eggs, id] });
+  if (!settings.secrets.includes(id)) save({ secrets: [...settings.secrets, id], eggs: [...settings.eggs, id] });
+  if (id === 'watching') markMission('watching');
   const note = element(`<div class="egg">${text}</div>`);
   stage.append(note);
   sound('caught');
   setTimeout(() => note.remove(), 4200);
 }
+
 let hatTaps = 0;
+
+function refreshDeck() {
+  show('deck', screens.deck(deckFilter, deckQuery));
+}
 
 const ACTIONS: Record<string, () => void> = {
   play: () => void night(),
+  quick: () => show('quick', screens.quickPick()),
   again: () => void night(),
-  book: () => show('book', screens.book(settings.stars, settings.nights, settings.dawns, settings.eggs.length, settings.read)),
-  packs: () => closed('No packs tonight.', 366),
-  shop: () => closed('Closed. The owner is playing cards.', 690),
-  deck: () => show('deck', screens.deck()),
+  rematch: () => { closeOverlay?.(); void sit(lastFoe, lastQuick); },
+  tonight: () => { closeOverlay?.(); void night(); },
+  book: () => show('book', screens.book()),
+  packs: () => show('packs', screens.packs()),
+  shop: () => show('shop', screens.shop()),
+  deck: () => refreshDeck(),
   settings: () => show('settings', screens.options()),
   menu: () => { closeOverlay?.(); menu(); },
-  rules: () => void openRules(),
+  rules: () => void overlay(screens.rules('Got it')),
   leave: () => void overlay(screens.leaving()),
   close: () => closeOverlay?.(),
   fullscreen: () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => sound('closed')),
+  'save-deck': () => { if (!deckError()) save(); refreshDeck(); },
+  'open-pack': () => { openPack(Date.now() % 100000); show('packs', screens.packs()); },
+  'finish-pack': () => { finishPack(); show('packs', screens.packs()); },
 };
 
 stage.addEventListener('click', e => {
   const hit = e.target as HTMLElement;
   if (!hit.closest('.menu .painted-sign') && hit.closest('.menu') && !hit.closest('[data-do]')) {
     const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale;
-    if (x > 1130 && x < 1330 && y > 60 && y < 300) { hatTaps++; if (hatTaps === 5) found('hat', 'The flame on his hat is not a candle. Do not tell him.'); }
-    if (x > 1560 && y > 300 && y < 520) found('dome', 'The telescope still points at the empty part of the sky. She never moved it.');
+    if (x > 1130 && x < 1330 && y > 60 && y < 300) { hatTaps++; if (hatTaps === 5) found('watching', 'The flame on his hat is not a candle. Do not tell him.'); }
+    if (x > 1560 && y > 300 && y < 520) found('dome', 'The telescope still points at the empty part of the sky.');
   }
-  if (hit.closest('.match .candle') && match) found('saucer', 'Brass. Stolen, probably. The wax is not.');
-  const el = (e.target as Element).closest<HTMLElement>('[data-do]');
+  const seat = hit.closest<HTMLElement>('[data-seat]');
+  if (seat?.dataset.seat && stage.querySelector('.quick')) { void sit(seat.dataset.seat as FoeId, true).then(menu); return; }
+  const filter = hit.closest<HTMLElement>('[data-filter]');
+  if (filter?.dataset.filter) { deckFilter = filter.dataset.filter as 'all' | Rarity; refreshDeck(); return; }
+  const add = hit.closest<HTMLElement>('[data-add]');
+  if (add?.dataset.add) {
+    const id = add.dataset.add as CardId;
+    const used = settings.deck.filter(card => card === id).length;
+    if (settings.deck.length < RULES.deckSize && used < RULES.maxCopies && used < (settings.collection[id] ?? 0)) settings.deck.push(id);
+    refreshDeck();
+    return;
+  }
+  const remove = hit.closest<HTMLElement>('[data-remove]');
+  if (remove?.dataset.remove) {
+    const id = remove.dataset.remove as CardId;
+    const at = settings.deck.lastIndexOf(id);
+    if (at >= 0) settings.deck.splice(at, 1);
+    refreshDeck();
+    return;
+  }
+  const claim = hit.closest<HTMLElement>('[data-claim]');
+  if (claim?.dataset.claim) { claimMission(claim.dataset.claim as 'lights-out'); show('book', screens.book()); return; }
+  const toggle = hit.closest<HTMLElement>('[data-toggle]');
+  if (toggle?.dataset.toggle) {
+    const key = toggle.dataset.toggle as 'reducedMotion' | 'skipAnim' | 'readable';
+    save({ [key]: !settings[key] });
+    show('settings', screens.options());
+    return;
+  }
+  const el = hit.closest<HTMLElement>('[data-do]');
   const action = el?.dataset.do;
   if (action === 'chapter' && el?.dataset.chapter) { sound('click'); void story(Number(el.dataset.chapter)).then(menu); return; }
   if (!action || !ACTIONS[action]) return;
-  if (action !== 'packs' && action !== 'shop') sound('click');
+  sound('click');
   ACTIONS[action]();
 });
 
 stage.addEventListener('input', e => {
   const input = e.target as HTMLInputElement;
-  const key = input.dataset.set as 'music' | 'cards' | 'wind' | undefined;
+  if (input.dataset.search !== undefined) { deckQuery = input.value; return; }
+  const key = input.dataset.set as 'master' | 'music' | 'cards' | 'wind' | undefined;
   if (!key) return;
   save({ [key]: Number(input.value) });
   input.style.setProperty('--v', `${input.value}%`);
   input.nextElementSibling!.textContent = input.value;
   applyVolumes();
 });
-stage.addEventListener('change', e => { if ((e.target as HTMLInputElement).dataset.set === 'cards') sound('place'); });
+stage.addEventListener('change', e => {
+  const input = e.target as HTMLInputElement;
+  if (input.dataset.search !== undefined) { deckQuery = input.value; refreshDeck(); }
+  if (input.dataset.set === 'cards') sound('place');
+});
 
 addEventListener('keydown', e => {
   wake();
@@ -196,6 +247,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('pointerdown', wake, { capture: true });
 stage.addEventListener('dragstart', e => e.preventDefault());
+
+if (settings.deck.length !== RULES.deckSize) save({ deck: STARTER.slice() });
 
 await Promise.all([loadImage('menu'), document.fonts.load('900 20px "Londrina Solid"'), document.fonts.load('400 20px "Londrina Solid"')]);
 menu();

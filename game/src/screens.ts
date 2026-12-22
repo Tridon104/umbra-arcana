@@ -1,12 +1,13 @@
-import { CARDS, CARD_IDS, DECK } from './cards.ts';
+import { CARD_IDS, CARDS, type CardId, type Rarity } from './rules/cards.ts';
+import { RULES } from './rules/config.ts';
 import { FOES, type Foe } from './foes.ts';
+import { MISSIONS, deckError, owned, packOdds } from './progress.ts';
 import { CHAPTERS } from './story.ts';
-import { RULES } from './game.ts';
 import { settings } from './settings.ts';
-import type { Result } from './match.ts';
-import { ARROW, backHTML, cardHTML, sign, stripHTML, unitHTML } from './ui.ts';
+import { S } from './strings.ts';
+import { ARROW, cardHTML, sign, stripHTML } from './ui.ts';
+import type { DuelResult } from './duel.ts';
 
-/** Each sign is its own picture, cut from the painting. left, top, width, height. */
 const SIGNS: [string, string, number, number, number, number][] = [
   ['play', 'Play', 77, 125, 379, 197],
   ['packs', 'Packs', 64, 328, 388, 175],
@@ -21,108 +22,114 @@ export const menu = () => `
   <img class="fill" src="art/menu.webp" alt="Umbra Arcana. Mister Smoke holds out a hand of cards on the observatory roof.">
   ${SIGNS.map(([action, name, left, top, w, h]) => `<button class="painted-sign" data-do="${action}" aria-label="${name}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px"><img class="hole" src="art/hole-${action}.webp" alt=""><img class="face" src="art/sign-${action}.webp" alt=""></button>`).join('')}
   ${sign('Notebook', 'teal', 'book', 'left:1560px;top:930px;width:260px;height:90px', 46, 1)}
-  <div class="closed" role="status" hidden></div>`;
+  <p class="dust-chip">${settings.dust} Star Dust</p>`;
 
 export const waiting = (name = 'Mister Smoke') => `
   <img class="fill" src="art/waiting.webp" alt="">
   <div class="abs" style="left:120px;top:104px"><h1 style="font-size:124px">Waiting for<br>${name}</h1></div>
-  <div class="abs note" style="left:124px;top:372px;font-size:36px">He says he is on his way. He says a lot of things.</div>
+  <div class="abs note" style="left:124px;top:372px;font-size:36px">The candle is already on the table.</div>
   ${sign('Cancel', 'grey', 'menu', 'left:120px;top:926px;width:250px;height:90px', 50, -1.5)}`;
 
-const rule = (pic: string, title: string, text: string) => `<li><div class="pic">${pic}</div><div><h2>${title}</h2><p>${text}</p></div></li>`;
+const rule = (title: string, text: string) => `<li><div><h2>${title}</h2><p>${text}</p></div></li>`;
 
 export const rules = (button: string) => `
   <div class="over-all rules" role="dialog" aria-label="How to play">
-    <h1>One candle, two liars</h1>
+    <h1>Every card has a dark side</h1>
     <ol>
-      ${rule(unitHTML('toad', 4, 150), 'Get his health to 0', `Pick a card. It says what it does. Drop it on a lane. End your turn and each of your cards hits straight ahead.`)}
-      ${rule(backHTML(150), 'Set a card face down', 'In the light, Set puts a card face down. It waits, and flips when he hits that lane. Then it does what it says.')}
-      ${rule('<img src="art/candle.webp" alt="" style="height:178px"><img src="art/hat-flame.webp" alt="" class="tip">', 'The candle is the clock', `Every card burns wax. Keep playing until you have burned more than he has. At ${RULES.sidesDark} the side lanes go dark, and a card there can lie.`)}
-      ${rule('<img src="art/matchstick.webp" alt="" style="height:178px;rotate:14deg">', 'Three matches each', 'Strike one at a card you do not believe. A lie burns. The truth hits you. Once a match you may blow the candle down.')}
-      ${rule('<div class="lives"><i></i><i></i><i></i></div>', 'Five tables a night', 'The candle gets shorter every table. Lose three tables and the night is over. If the candle dies, more health wins.')}
+      ${rule('Take three stars', 'Each round an anomaly scores both rows. The higher score takes the star. A tie gives nothing.')}
+      ${rule('Light and shadow', 'The candle lights its column and the two beside it. A card played in the light uses Light. In shadow it uses Shadow.')}
+      ${rule('Plan in secret', 'Choose a card, a free column, and whether the candle stays or steps. Your rival chooses at the same time.')}
+      ${rule('Wax is the length', `The candle starts with ${RULES.waxStart} notches. Each round burns 1. Each side that moves the candle burns 1 more, even if the moves cancel.`)}
+      ${rule('No health', 'Creatures stay on the table and count for the anomaly. They do not attack. First to 3 stars wins. If the candle dies, more stars wins.')}
     </ol>
     ${sign(button, 'orange', 'close', 'left:790px;top:962px;width:340px;height:92px', 54, -1)}
   </div>`;
 
 export const leaving = () => `
   <div class="over-all leaving" role="dialog" aria-label="Leave the table">
-    <h1>Leave the table?</h1><p>He will tell everyone he won.</p>
+    <h1>Leave the table?</h1><p>The candle will remember. He might not.</p>
     ${sign('Stay', 'orange', 'close', 'position:relative;width:300px;height:100px', 56, -1)}
     ${sign('Leave', 'grey', 'menu', 'position:relative;width:300px;height:84px', 44, 0.8)}
   </div>`;
 
-const curve = () => `<div class="curve" aria-hidden="true">${[1, 2, 3, 4, 5, 6, 7].map(n => `<div><i style="height:${DECK.filter(id => CARDS[id].cost === n).length * 13 + 3}px"></i>${n}</div>`).join('')}</div>`;
-
-export const deck = () => `
+export const deck = (filter: 'all' | Rarity = 'all', query = '') => {
+  const ids = CARD_IDS.filter(id => (filter === 'all' || CARDS[id].rarity === filter) && CARDS[id].name.toLowerCase().includes(query.toLowerCase()));
+  const used = (id: CardId) => settings.deck.filter(card => card === id).length;
+  const light = settings.deck.filter(id => CARDS[id].lightNeed !== 'none').length;
+  const shadow = settings.deck.filter(id => CARDS[id].shadowNeed !== 'none').length;
+  const problem = deckError();
+  return `
   <div class="fill flat"></div>
   <div class="abs" style="left:80px;top:50px">${back('Deck')}</div>
-  <div class="abs grid">${CARD_IDS.map(id => `<div>${cardHTML(id, 250)}<span>${CARDS[id].copies === 1 ? 'one copy' : `${CARDS[id].copies} copies`}</span></div>`).join('')}</div>
+  <div class="deck-tools">
+    <button class="text" data-filter="all">All</button>
+    <button class="text" data-filter="common">Common</button>
+    <button class="text" data-filter="unusual">Unusual</button>
+    <button class="text" data-filter="arcane">Arcane</button>
+    <input data-search value="${query}" placeholder="Search" aria-label="Search cards">
+  </div>
+  <div class="abs grid deck-grid">${ids.map(id => `<button class="deck-pick" data-add="${id}">${cardHTML(id, 210)}<span>${used(id)} in deck, ${owned(id)} owned</span></button>`).join('')}</div>
   <div class="abs side">
     <h1 style="font-size:64px">Night Shift</h1>
-    <p>${DECK.length} cards. He plays the same ones, so count.</p>
-    ${CARD_IDS.map(stripHTML).join('')}
-    <div class="abs" style="left:60px;bottom:44px">${curve()}</div>
+    <p>${settings.deck.length} cards. ${problem ?? 'The deck is legal.'}</p>
+    <p>${light} cards ask for a Light target. ${shadow} ask for a Shadow target.</p>
+    ${CARD_IDS.filter(id => used(id)).map(id => `<button class="text" data-remove="${id}">${stripHTML(id, owned(id), used(id))}</button>`).join('')}
+    ${sign('Save deck', 'orange', 'save-deck', 'position:absolute;left:60px;bottom:44px;width:280px;height:84px', 40, -0.6)}
   </div>`;
+};
 
-const slider = (key: 'music' | 'cards' | 'wind', name: string) =>
+const slider = (key: 'master' | 'music' | 'cards' | 'wind', name: string) =>
   `<label class="opt"><span>${name}</span><input type="range" min="0" max="100" step="5" value="${settings[key]}" data-set="${key}" style="--v:${settings[key]}%"><b>${settings[key]}</b></label>`;
+
+const toggle = (key: 'reducedMotion' | 'skipAnim' | 'readable', name: string) =>
+  `<div class="opt"><span>${name}</span><button class="text" data-toggle="${key}">${settings[key] ? 'On' : 'Off'}</button></div>`;
 
 export const options = () => `
   <div class="fill flat"></div>
   <div class="abs band"></div>
   <div class="abs" style="left:80px;top:56px">${back('Settings', 76)}</div>
-  <div class="abs" style="left:700px;top:205px;width:1080px">
-    ${slider('music', 'Music')}${slider('cards', 'Cards and table')}${slider('wind', 'Wind on the roof')}
+  <div class="abs" style="left:700px;top:150px;width:1080px">
+    ${slider('master', 'Master')}${slider('music', 'Music')}${slider('cards', 'Cards and table')}${slider('wind', 'Wind on the roof')}
+    ${toggle('reducedMotion', 'Reduced motion')}${toggle('skipAnim', 'Skip animations')}${toggle('readable', 'Larger text')}
     <div class="opt"><span>How to play</span><button class="text" data-do="rules">Read the rules</button></div>
     <div class="opt"><span>Full screen</span><button class="text" data-do="fullscreen">Switch</button></div>
-    <div class="opt keys"><span>Keys</span><p><kbd>E</kbd> ends your turn. <kbd>Tab</kbd> and <kbd>Enter</kbd> pick a card and a lane. <kbd>Esc</kbd> goes back.</p></div>
+    <div class="opt keys"><span>Keys</span><p><kbd>E</kbd> ends the turn. <kbd>Esc</kbd> takes a choice back, or leaves.</p></div>
   </div>
   ${sign('Done', 'orange', 'menu', 'left:1560px;top:938px;width:220px;height:90px', 50, -1)}`;
 
-export function ending(r: Result) {
-  const [title, bg] = r.winner === 0 ? ['You win', 'victory'] : r.winner === 1 ? ['You lose', 'defeat'] : ['A draw', 'waiting'];
-  const line = (name: string, value: string | number) => `<div class="line">${name}<b>${value}</b></div>`;
-  return `
-    <img class="fill" src="art/${bg}.webp" alt="">
-    <div class="abs" style="left:1346px;top:130px"><h1 style="font-size:134px;white-space:nowrap">${title}</h1></div>
-    <div class="abs" style="left:1350px;top:310px;width:480px">
-      ${line('Health', `${r.health[0]} to ${r.health[1]}`)}
-      ${line('Lies you got away with', r.gotAway)}
-      ${line('Lies you caught', r.caught)}
-      ${line('Turns', r.turns)}
-    </div>
-    ${sign('Play again', 'orange', 'again', 'left:1350px;top:680px;width:480px;height:104px', 60, -0.6)}
-    ${sign('Menu', 'teal', 'menu', 'left:1350px;top:812px;width:480px;height:84px', 48, 0.6)}`;
-}
-
-export const nightMap = (table: number, stars: string[], losses: number, line: string) => `
+export const nightMap = (nightDuels: number, line: string) => `
   <div class="fill flat"></div>
-  <div class="abs" style="left:110px;top:70px"><h1 style="font-size:110px">Tonight</h1><p class="note" style="font-size:36px;margin-top:10px">${line}</p></div>
-  <div class="abs lives big" style="right:110px;top:96px" aria-label="${3 - losses} chances left">${[0, 1, 2].map(i => `<i class="${i < losses ? 'gone' : ''}"></i>`).join('')}</div>
-  <div class="abs tables">${FOES.map((f, i) => `
-    <div class="seat${i === table ? ' now' : ''}${stars.includes(f.id) ? ' won' : ''}">
+  <div class="abs" style="left:110px;top:70px"><h1 style="font-size:110px">${S.tonight}</h1><p class="note" style="font-size:36px;margin-top:10px">${line}</p></div>
+  <p class="abs dust-chip" style="right:110px;top:96px;left:auto">Duel ${Math.min(nightDuels + 1, RULES.nightDuels)} of ${RULES.nightDuels}</p>
+  <div class="abs tables">${FOES.map(f => {
+    const open = settings.unlocked.includes(f.id);
+    return `<button class="seat${open ? '' : ' locked'}" data-seat="${f.id}" ${open ? '' : 'disabled'}>
       <img src="art/${f.id}-idle.webp" alt="">
       <h2>${f.name}</h2>
-      <p>${f.habit}</p>
-      <div class="nums"><span>${f.wax} wax</span><span>${f.health} health</span></div>
-      ${stars.includes(f.id) ? '<b class="star" title="Star won back"></b>' : ''}
-    </div>`).join('')}</div>
-  ${table < FOES.length ? sign('Sit down', 'orange', 'sit', 'left:790px;top:930px;width:340px;height:104px', 58, -1) : ''}
+      <p>${open ? f.habit : 'Locked. Win the table before this one.'}</p>
+      <div class="nums"><span>${open ? f.difficulty : 'Locked'}</span></div>
+      ${settings.stars.includes(f.id) ? '<b class="star on"></b>' : ''}
+    </button>`;
+  }).join('')}</div>
+  ${sign(S.quick, 'teal', 'quick', 'left:760px;top:930px;width:400px;height:96px', 48, -0.6)}
   ${sign('Leave', 'grey', 'menu', 'left:110px;top:940px;width:220px;height:84px', 44, 0.8)}`;
 
-export const tableResult = (_foe: Foe, won: boolean, stars: number, line: string) => `
+export const duelResult = (foe: Foe, result: DuelResult, dust: number) => `
   <div class="over-all result" role="dialog">
-    <h1>${won ? 'Star won back' : 'Not this time'}</h1>
-    <p>${line}</p>
-    <div class="jar">${Array.from({ length: stars }, () => '<b class="star"></b>').join('') || '<span>No stars yet.</span>'}</div>
-    ${sign(won ? 'Next table' : 'Next table', 'orange', 'close', 'position:relative;width:340px;height:100px', 54, -1)}
+    <h1>${result.outcome === 'win' ? S.win : result.outcome === 'loss' ? S.loss : S.draw}</h1>
+    <p>${result.stars[0]} stars to ${result.stars[1]}. ${result.rounds} rounds. Seed ${result.seed}.</p>
+    <p>${dust} Star Dust from this duel. Already saved.</p>
+    <p>${foe.name}: ${result.outcome === 'win' ? 'He will mention this later.' : 'The table is still warm.'}</p>
+    ${sign(S.rematch, 'orange', 'rematch', 'position:relative;width:340px;height:100px', 54, -1)}
+    ${sign(S.backTonight, 'teal', 'tonight', 'position:relative;width:340px;height:84px', 42, 0.6)}
+    ${sign(S.menu, 'grey', 'menu', 'position:relative;width:340px;height:84px', 42, 0.4)}
   </div>`;
 
-export const nightOver = (dawn: boolean, stars: number, nights: number) => `
-  <img class="fill" src="art/${dawn ? 'tale-4' : 'defeat'}.webp" alt="">
+export const nightOver = (stars: number) => `
+  <img class="fill" src="art/${stars > 0 ? 'victory' : 'defeat'}.webp" alt="">
   <div class="abs end-note">
-    <h1 style="font-size:${dawn ? 120 : 130}px">${dawn ? 'Dawn' : 'The night is over'}</h1>
-    <p>${dawn ? `Five stars back in the sky. Night ${nights}.` : `${stars === 1 ? 'One star' : `${stars} stars`} back tonight. The rest can wait until tomorrow.`}</p>
+    <h1 style="font-size:110px">Night over</h1>
+    <p>${stars === 1 ? 'One star' : `${stars} stars`} came back. The rest can wait.</p>
     ${sign('Another night', 'orange', 'play', 'position:relative;width:400px;height:100px;margin-top:30px', 54, -0.6)}
     ${sign('Menu', 'teal', 'menu', 'position:relative;width:400px;height:84px;margin-top:26px', 46, 0.6)}
   </div>`;
@@ -139,15 +146,48 @@ export const storyPage = (chapter: number, page: number) => {
     <button class="text skip" data-do="story-skip">Skip</button>`;
 };
 
-export const book = (stars: string[], nights: number, dawns: number, eggs: number, read: number) => `
+export const book = () => `
   <div class="fill flat"></div>
   <div class="abs band"></div>
   <div class="abs" style="left:80px;top:56px">${back('Notebook', 76)}</div>
-  <div class="abs" style="left:120px;top:230px;width:360px">
-    <div class="line">Nights<b>${nights}</b></div>
-    <div class="line">Dawns<b>${dawns}</b></div>
-    <div class="line">Stars<b>${stars.length} / 5</b></div>
-    <div class="line">Secrets<b>${eggs}</b></div>
+  <div class="abs" style="left:90px;top:200px;width:430px">
+    <div class="line">Nights<b>${settings.nights}</b></div>
+    <div class="line">Star Dust<b>${settings.dust}</b></div>
+    <div class="line">Secrets<b>${settings.secrets.length}</b></div>
   </div>
-  <div class="abs chapters">${CHAPTERS.map((c, i) => `<button class="chapter${i <= read ? '' : ' locked'}" data-do="chapter" data-chapter="${i}" ${i <= read ? '' : 'disabled'}><b>${i + 1}</b><span>${i <= read ? c.title : 'Not yet'}</span></button>`).join('')}</div>
-  <div class="abs sky">${FOES.map(f => `<div class="kept${stars.includes(f.id) ? ' on' : ''}"><b class="star"></b><span>${f.name}</span></div>`).join('')}</div>`;
+  <div class="mission-list">${MISSIONS.map(m => {
+    const state = settings.missions[m.id];
+    const hidden = m.id === 'watching' && !state?.done;
+    return `<article><h2>${hidden ? 'A closed page' : m.name}</h2><p>${hidden ? 'Something on the roof is waiting to be noticed.' : m.text}</p><p>${state?.claimed ? 'Claimed' : state?.done ? 'Ready' : 'Open'}</p>${state?.done && !state.claimed ? `<button class="text" data-claim="${m.id}">Claim</button>` : ''}</article>`;
+  }).join('')}</div>
+  <div class="abs chapters">${CHAPTERS.map((c, i) => `<button class="chapter${i <= settings.read ? '' : ' locked'}" data-do="chapter" data-chapter="${i}" ${i <= settings.read ? '' : 'disabled'}><b>${i + 1}</b><span>${i <= settings.read ? c.title : 'Not yet'}</span></button>`).join('')}</div>`;
+
+export const packs = () => {
+  const odds = packOdds();
+  const pending = settings.pendingPack;
+  return `
+    <div class="fill flat"></div>
+    <div class="abs" style="left:80px;top:50px">${back('Packs')}</div>
+    <div class="abs pack-copy">
+      <h1>A pack</h1>
+      <p>Three cards. ${settings.freePack ? 'A free pack is waiting.' : `${RULES.packCost} Star Dust. You have ${settings.dust}.`}</p>
+      <p>Baseline open slot, before copy limits: Common ${Math.round(odds.open.common * 100)}%, Unusual ${Math.round(odds.open.unusual * 100)}%, Arcane ${Math.round(odds.open.arcane * 100)}%.</p>
+      <p>Baseline guaranteed slot: Unusual ${Math.round(odds.guaranteed.unusual * 100)}%, Arcane ${Math.round(odds.guaranteed.arcane * 100)}%.</p>
+      <p>Copies stop at ${RULES.maxCopies}. If a card cannot be given, the pack pays ${RULES.duplicateDust} Star Dust for that slot.</p>
+      ${pending ? `<div class="pack-cards">${pending.map(id => cardHTML(id, 220)).join('')}</div>${sign('Put them away', 'orange', 'finish-pack', 'position:relative;width:340px;height:90px;margin-top:24px', 42, -0.5)}` : sign(settings.freePack || settings.dust >= RULES.packCost ? 'Open a pack' : 'Not enough dust', settings.freePack || settings.dust >= RULES.packCost ? 'orange' : 'grey', 'open-pack', 'position:relative;width:340px;height:96px;margin-top:28px', 44, -0.6)}
+    </div>`;
+};
+
+export const shop = () => `
+  <div class="fill flat"></div>
+  <div class="abs" style="left:80px;top:50px">${back('Shop')}</div>
+  <div class="abs pack-copy">
+    <h1>${S.comingSoon}</h1>
+    <p>${S.shopSoon}</p>
+  </div>`;
+
+export const quickPick = () => `
+  <div class="fill flat"></div>
+  <div class="abs" style="left:80px;top:50px">${back(S.quick)}</div>
+  <div class="abs tables" style="top:220px">${FOES.filter(f => settings.unlocked.includes(f.id)).map(f => `
+    <button class="seat" data-seat="${f.id}"><img src="art/${f.id}-idle.webp" alt=""><h2>${f.name}</h2><p>${f.difficulty}</p></button>`).join('')}</div>`;

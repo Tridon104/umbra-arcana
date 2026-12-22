@@ -83,9 +83,10 @@ function build() {
 export function applyVolumes() {
   if (!ctx) return;
   const t = ctx.currentTime;
-  music.gain.setTargetAtTime((settings.music / 100) ** 1.6 * 0.6, t, 0.08);
-  cards.gain.setTargetAtTime((settings.cards / 100) ** 1.6 * 1.1, t, 0.03);
-  wind.gain.setTargetAtTime((settings.wind / 100) ** 1.6 * (0.16 + gloom * 0.22), t, 0.4);
+  const master = (settings.master / 100) ** 1.6;
+  music.gain.setTargetAtTime((settings.music / 100) ** 1.6 * 0.6 * master, t, 0.08);
+  cards.gain.setTargetAtTime((settings.cards / 100) ** 1.6 * 1.1 * master, t, 0.03);
+  wind.gain.setTargetAtTime((settings.wind / 100) ** 1.6 * (0.16 + gloom * 0.22) * master, t, 0.4);
 }
 
 export function setGloom(value: number) {
