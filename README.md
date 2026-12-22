@@ -7,16 +7,16 @@ Gioco di carte per PC (Steam / Epic Games), cupo e magico, con testi in inglese.
 - **Disegno:** contorno a pennello irregolare, colori pieni, una sola ombra netta. Niente bagliori, scintille, sfumature o cornici metalliche.
 - **Palette:** notte viola, verde acqua, arancio, prugna, giallo e color crema per testi e carte.
 - **Tono:** umorismo asciutto. I personaggi sono annoiati, stanchi o imbronciati, non mostri che ringhiano.
-- **Carte:** bordo crema, disegno grande su un colore pieno, costo in alto a sinistra, attacco (arancio) e vita (cuore rosso) sul disegno, nome sotto. I puntini indicano la rarità, da uno a quattro.
+- **Carte:** bordo crema, disegno grande su un colore pieno, costo in alto a sinistra, attacco (arancio) e vita (cuore rosso) sul disegno, nome sotto. Sul tavolo restano solo disegno, attacco e vita. I puntini indicano la rarità, da uno a quattro.
 - **UI:** insegne dipinte come quelle del menu e testo direttamente sulla scena. Font: Londrina Solid.
 
 ## Schermate (`concept/`)
 
 | File | Schermata |
 | --- | --- |
-| `01-main-menu.jpg` | Menu principale (dipinto v4, insegne in inglese) |
+| `01-main-menu.jpg` | Menu principale (dipinto v4, insegne in inglese, carte nuove) |
 | `02-matchmaking.jpg` | Ricerca avversario: la sedia di fronte è vuota |
-| `03-match.jpg` | Partita (dipinto v4, pulsante in inglese) |
+| `03-match.jpg` | Partita (dipinto v4, pulsante in inglese, carte nuove) |
 | `04-pack-opening.jpg` | Busta aperta sul tavolo, ultima carta da girare |
 | `05-deck.jpg` | Collezione e mazzo da 20 carte |
 | `06-victory.jpg` | Vittoria: lei porta il cappello di Mister Smoke |
@@ -37,7 +37,7 @@ Gioco di carte per PC (Steam / Epic Games), cupo e magico, con testi in inglese.
 
 ## Rigenerare le schermate
 
-Le illustrazioni in `concept/source/art/` sono generate con AI. Carte, testi e interfaccia sono impaginati in HTML/CSS: i dati delle carte sono in `screens.mjs`, lo stile in `style.css`. Servono Node 20+ e Chrome.
+Le illustrazioni in `concept/source/art/` sono generate con AI. Carte, testi e interfaccia sono impaginati in HTML/CSS: i dati delle carte sono in `screens.mjs`, lo stile in `style.css`. In menu e partita `render.mjs` ritaglia dita, capelli e laser dai dipinti e li rimette davanti alle carte. Servono Node 20+ e Chrome.
 
 ```bash
 cd concept/source
